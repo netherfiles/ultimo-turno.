@@ -785,11 +785,13 @@ export function buildWorld(scene, o) {
     solid(0.5, 0.1, 0.5, chairMat, x, 0.45, z + 0.85, false);
     solid(0.5, 0.5, 0.08, chairMat, x, 0.75, z + 1.05, false);
   }
+  const monitorScreens = [];
   function monitor(x, y, z, rot, w) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w || 0.7, (w || 0.7) * 0.62), monMat);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w || 0.7, (w || 0.7) * 0.62), monMat.clone());
     m.position.set(x, y, z);
     m.rotation.y = rot || 0;
     scene.add(m);
+    monitorScreens.push(m);
     solid(0.07, 0.2, 0.07, darkMetal, x, y - 0.22, z + 0.05, false);
     return m;
   }
@@ -930,6 +932,36 @@ export function buildWorld(scene, o) {
   cart(6.2, 13.1, -0.18, true);
   cart(7.0, 12.6, -0.28, true);
   cart(-2.1, -1.6, 1.35, false); // carrinho abandonado no corredor
+
+  // Quatro feeds reais para os monitores da sala de monitoramento.
+  // As câmeras virtuais acompanham os pontos físicos instalados no teto.
+  const cctvTargets = [
+    new THREE.Vector3(-8.5, 1.0, 10.0),   // entrada e caixas
+    new THREE.Vector3(-8.0, 1.0, -1.5),   // corredores esquerdos
+    new THREE.Vector3(8.5, 1.0, 9.0),     // entrada lateral
+    new THREE.Vector3(8.0, 1.0, -2.0)     // corredores direitos
+  ];
+  const cctvPositions = [
+    new THREE.Vector3(-21.7, 3.85, 13.2),
+    new THREE.Vector3(-21.7, 3.85, -8.4),
+    new THREE.Vector3(21.7, 3.85, 12.6),
+    new THREE.Vector3(21.7, 3.85, -8.4)
+  ];
+  const cctvCameras = cctvPositions.map((p, i) => {
+    const c = new THREE.PerspectiveCamera(66, 16 / 9, 0.12, 65);
+    c.position.copy(p);
+    c.lookAt(cctvTargets[i]);
+    c.updateProjectionMatrix();
+    return c;
+  });
+  const cctvFeeds = monitorScreens.slice(0, 4).map((screen, i) => ({
+    camera: cctvCameras[i], screen, label: ['ENTRADA / CAIXAS', 'CORREDOR ESQUERDO', 'ACESSO LATERAL', 'CORREDOR DIREITO'][i]
+  }));
+  // As telas ficam identificadas no centro de monitoramento.
+  cctvFeeds.forEach((feed, i) => {
+    feed.screen.userData.interact = { id: 'cctv:' + i, label: 'Ver câmera ' + (i + 1) };
+    interactables.push(feed.screen);
+  });
 
   // câmeras de segurança no teto
   const camMat = new THREE.MeshStandardMaterial({ color: 0x22272b, roughness: 0.55, metalness: 0.25 });
@@ -1194,7 +1226,7 @@ export function buildWorld(scene, o) {
 
   return {
     colliders, interactables, doors, autoDoors, lamps, lights, roomLights,
-    update, setLightsOff, toggleRoomLights, doorByRoom,
+    cctvFeeds, update, setLightsOff, toggleRoomLights, doorByRoom,
     setProductVisible(item, visible, position) {
       if(!item||!item.mesh)return;
       const p=position||item;
