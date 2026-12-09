@@ -21,7 +21,7 @@ if (touchDevice && !localStorage.getItem('ultimo-turno:settings:v1')) {
 // ------------------------------------------------------------ render
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().dpr));
+renderer.setPixelRatio(1);
 renderer.shadowMap.enabled = quality().shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -215,7 +215,11 @@ const touch = new TouchControls({
     touch.flashState(player.flashOn);
   },
   onCrouch: () => {
+    // Touch is a toggle, independent of any stale keyboard modifier state.
+    player.keys.ControlLeft = false;
+    player.crouchHeld = false;
     player.toggleCrouch = !player.toggleCrouch;
+    player.crouching = player.toggleCrouch;
     touch.crouchState(player.toggleCrouch);
   },
   onPause: () => pause(),
@@ -397,7 +401,7 @@ qSel.addEventListener('change', () => {
   settings.quality = qSel.value;
   saveSettings();
   const q = quality();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.dpr));
+  renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = q.shadows;
   userFacingNote('Qualidade definida. Recarregue a página para reconstruir o cenário com a nova qualidade.');
 });
@@ -412,7 +416,7 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   // 720 linhas de renderização; a largura acompanha a proporção real da tela.
   // Em 16:9 isso resulta em 1280x720; em telas ultrawide evita esticar a imagem.
-  const renderH = Math.min(720, Math.max(1, Math.round(h)));
+  const renderH = 720;
   const renderW = Math.max(1, Math.round(renderH * (w / h)));
   renderer.setSize(renderW, renderH, false);
   camera.aspect = w / h;
