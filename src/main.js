@@ -33,6 +33,8 @@ scene.background = new THREE.Color(0x04060a);
 scene.fog = new THREE.FogExp2(0x05080c, 0.022);
 
 const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 160);
+// A câmera precisa pertencer à cena para que seus objetos filhos (mãos e lanterna) sejam renderizados.
+scene.add(camera);
 
 const hemi = new THREE.HemisphereLight(0x2a3a4a, 0x090a08, 0.5);
 scene.add(hemi);
