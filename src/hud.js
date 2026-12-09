@@ -24,7 +24,14 @@ export class HUD {
     this._acc = 0;
     this._toastT = 0;
     this._prompt = null;
+    this._promptKey = null;
+    this._flash = null;
+    this._danger = -1;
+    this.lastClock = '';
+    this.onNoteClose = null;
     this.inventoryEl=document.getElementById('inventory');
+    const noteClose = document.getElementById('nClose');
+    if (noteClose) noteClose.addEventListener('click', () => { if (this.onNoteClose) this.onNoteClose(); });
   }
 
   show(v) { this.el.hud.classList.toggle('on', v); }
@@ -45,14 +52,16 @@ export class HUD {
 
   prompt(label, key) {
     const name = label || null;
+    const k = key || 'E';
     const domOn = this.el.prompt.classList.contains('on');
-    if (name === this._prompt && domOn === !!name) return;
+    if (name === this._prompt && k === this._promptKey && domOn === !!name) return;
     this._prompt = name;
+    this._promptKey = k;
     this.el.prompt.classList.toggle('on', !!name);
     this.el.cross.classList.toggle('hot', !!name);
     if (name) {
       this.el.promptText.textContent = name;
-      this.el.promptKey.textContent = key || 'E';
+      this.el.promptKey.textContent = k;
     }
   }
 
@@ -64,8 +73,12 @@ export class HUD {
 
   setDanger(v) {
     const t = Math.max(0, Math.min(1, v));
-    if (this.el.danger) this.el.danger.style.opacity = (t * 0.9).toFixed(2);
-    if (this.el.alert) this.el.alert.classList.toggle('on', t > 0.64);
+    // Evita escrever no DOM a cada quadro quando o valor não mudou.
+    const step = Math.round(t * 20) / 20;
+    if (step === this._danger) return;
+    this._danger = step;
+    if (this.el.danger) this.el.danger.style.opacity = (step * 0.9).toFixed(2);
+    if (this.el.alert) this.el.alert.classList.toggle('on', step > 0.64);
   }
 
   setAlert(text) {
@@ -79,6 +92,9 @@ export class HUD {
   }
 
   setFlash(on) {
+    on = !!on;
+    if (this._flash === on) return;
+    this._flash = on;
     this.el.flash.textContent = on ? 'Lanterna ligada' : 'Lanterna desligada';
     this.el.flash.classList.toggle('off', !on);
   }
@@ -88,7 +104,11 @@ export class HUD {
     this._acc += dt;
     while (this._acc > 3.5) { this._acc -= 3.5; this.minutes = (this.minutes + 1) % 1440; }
     const h = Math.floor(this.minutes / 60), m = this.minutes % 60;
-    this.el.clock.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    const clockText = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    if (clockText !== this.lastClock) {
+      this.lastClock = clockText;
+      this.el.clock.textContent = clockText;
+    }
 
     const st = player.stamina;
     this.el.barFill.style.width = st + '%';
@@ -109,12 +129,4 @@ export class HUD {
   closeNote() { this.el.note.classList.remove('on'); }
   get noteOpen() { return this.el.note.classList.contains('on'); }
 
-  waitForNoteClose() {
-    return new Promise(res => {
-      const b = document.getElementById('nClose');
-      const done = () => { b.removeEventListener('click', done); res(); };
-      b.addEventListener('click', done);
-      setTimeout(done, 20000);
-    });
-  }
 }

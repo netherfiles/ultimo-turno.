@@ -21,7 +21,10 @@ export class Interaction {
     this.camera.updateMatrixWorld();
     this.ray.setFromCamera(this.center, this.camera);
     const hits = this.ray.intersectObjects(this.world.interactables, false);
-    let hit = hits.find(h => h.distance < this.ray.far);
+    // Objetos desativados (ex.: o carrinho que está na mão) não podem
+    // interceptar o raio nem a mira.
+    const usable = (o) => !(o.userData && o.userData.interact && o.userData.interact.disabled);
+    let hit = hits.find(h => h.distance < this.ray.far && usable(h.object));
     // O carrinho também pode ser selecionado por proximidade: no celular,
     // não obrigamos o jogador a alinhar perfeitamente a mira com o cesto.
     if (!hit) {
@@ -29,7 +32,7 @@ export class Interaction {
       let nearestDistance = 2.25;
       for (const obj of this.world.interactables) {
         const data = obj.userData && obj.userData.interact;
-        if (!data || !data.id || !data.id.startsWith('cart:')) continue;
+        if (!data || !data.id || !data.id.startsWith('cart:') || data.disabled) continue;
         const point = new THREE.Vector3();
         obj.getWorldPosition(point);
         const distance = point.distanceTo(this.camera.position);
