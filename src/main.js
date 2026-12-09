@@ -84,11 +84,11 @@ cctvStyle.textContent=`
 .cctv-choice.active{background:#174b4d;border-color:#65d4c9;color:#fff;box-shadow:inset 3px 0 #65d4c9}
 .cctv-shell footer{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:7px}
 #cctvNight.active{background:#164d37;border-color:#5ad49a;color:#a8ffd0}
-#cctvPanel.viewing .cctv-shell{width:auto;max-width:calc(100vw - 18px);padding:6px 8px}
+#cctvPanel.viewing .cctv-shell{width:auto;max-width:calc(100vw - 18px);padding:6px 8px;overflow:visible}
 #cctvPanel.viewing .cctv-shell h2{display:none}
 #cctvPanel.viewing .cctv-shell header small{font-size:7px}
 #cctvPanel.viewing .cctv-status{margin:5px 0 0;font-size:7px}
-#cctvPanel.viewing #cctvChoices{display:none}
+#cctvPanel.viewing #cctvChoices{display:none!important}
 #cctvPanel.viewing footer{margin-top:5px}
 #cctvPanel.viewing #cctvReopen{background:#174b4d;border-color:#65d4c9}
 @media(max-width:430px){
@@ -106,6 +106,7 @@ function selectCCTV(i){
   cctvName.textContent=world.cctvFeeds[cctvSelected].label;
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
   cctvPanel.classList.add('viewing');
+  cctvChoices.style.display='none';
 }
 function setCCTVNight(on){
   cctvNightVision=!!on;
@@ -115,8 +116,10 @@ function setCCTVNight(on){
 }
 function openCCTV(){
   cctvView=true; cctvPanel.classList.add('on'); cctvPanel.classList.remove('viewing');
+  cctvChoices.style.display='grid';
   cctvPanel.querySelector('#cctvClock').textContent='● TRANSMISSÃO AO VIVO';
-  selectCCTV(cctvSelected);
+  cctvName.textContent=world.cctvFeeds[cctvSelected].label;
+  [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
   if(document.pointerLockElement) { skipUnlockPause=true; document.exitPointerLock(); }
   if(touch.enabled) touch.enable(false);
   interaction.enabled=false; hud.prompt(null);
@@ -128,7 +131,7 @@ function closeCCTV(){
   interaction.enabled=true;
 }
 cctvPanel.querySelector('#cctvClose').addEventListener('click',closeCCTV);
-cctvReopenButton.addEventListener('click',()=>cctvPanel.classList.remove('viewing'));
+cctvReopenButton.addEventListener('click',()=>{cctvPanel.classList.remove('viewing');cctvChoices.style.display='grid';});
 cctvNightButton.addEventListener('click',()=>setCCTVNight(!cctvNightVision));
 function updateCCTVFeeds(){
   if(!cctvView || mode!=='play') return;
