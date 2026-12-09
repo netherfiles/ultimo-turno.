@@ -1314,16 +1314,22 @@ export function buildWorld(scene, o) {
       item.collider.active=true;
       return true;
     },
-    updateCarriedCart(playerPos,yaw) {
+    updateCarriedCart(playerPos,camera) {
       const item=carts.find(c=>c.carried);
-      if(!item) return;
-      // Carrinho à frente do jogador, dentro do campo de visão.
-      // O modelo tem a alça no lado -Z; giramos 180° para deixá-la
-      // voltada para o jogador, enquanto o cesto segue à frente.
-      const x=playerPos.x-Math.sin(yaw)*1.45;
-      const z=playerPos.z-Math.cos(yaw)*1.45;
+      if(!item || !camera) return;
+      // Usa a direção REAL da câmera, não um yaw presumido.
+      // Assim o carrinho fica sempre à frente da visão do jogador.
+      const forward=new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y=0;
+      if(forward.lengthSq()<0.0001) forward.set(0,0,-1);
+      forward.normalize();
+      const x=playerPos.x+forward.x*1.85;
+      const z=playerPos.z+forward.z*1.85;
       item.group.position.set(x,0,z);
-      item.group.rotation.y=yaw+Math.PI;
+      // A alça do modelo fica no lado local -Z; ela deve apontar
+      // para o jogador, enquanto o cesto fica à frente.
+      item.group.rotation.y=Math.atan2(-forward.x,-forward.z)+Math.PI;
       item.collider.x0=x-.48;item.collider.x1=x+.48;
       item.collider.z0=z-.66;item.collider.z1=z+.66;
     },
