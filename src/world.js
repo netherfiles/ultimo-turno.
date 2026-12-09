@@ -180,18 +180,24 @@ class Products {
       const style = brandStyles[item.brand] || ['#344b60','#ffffff'];
       const base = style[0], ink = style[1];
       const type = item.type;
+      // Paleta limpa: preserva a cor real da marca, sem escurecer tudo em azul.
+      const rgb = [1,3,5].map(i => parseInt(base.slice(i,i+2),16));
+      const tint = rgb.map(v => Math.round(v + (255-v)*0.22));
+      const shade = rgb.map(v => Math.round(v*0.78));
+      const hex = a => '#'+a.map(v=>v.toString(16).padStart(2,'0')).join('');
       const gradient = g.createLinearGradient(0,0,512,512);
-      gradient.addColorStop(0,base); gradient.addColorStop(1,'#111b27');
+      gradient.addColorStop(0,hex(tint)); gradient.addColorStop(.52,base); gradient.addColorStop(1,hex(shade));
       g.fillStyle=gradient; g.fillRect(0,0,512,512);
-      // Impressão contínua: faixas, selos e ilustração fazem parte da textura UV.
-      g.fillStyle='rgba(255,255,255,.13)'; g.fillRect(0,0,512,42);
-      g.fillStyle='rgba(0,0,0,.16)'; g.fillRect(0,438,512,74);
-      g.fillStyle='#f4c542'; g.beginPath(); g.moveTo(0,58); g.lineTo(512,0); g.lineTo(512,82); g.lineTo(0,140); g.closePath(); g.fill();
+      // Acabamento discreto, com a identidade cromática da marca em destaque.
+      g.fillStyle='rgba(255,255,255,.10)'; g.fillRect(0,0,512,28);
+      g.fillStyle='rgba(0,0,0,.10)'; g.fillRect(0,446,512,66);
+      g.fillStyle='rgba(255,255,255,.18)'; g.fillRect(0,132,512,5);
       g.fillStyle=ink; g.textAlign='center'; g.textBaseline='middle';
       g.font=item.brand.length>12?'bold 43px Arial':'bold 54px Arial';
-      g.fillText(String(item.brand).toUpperCase(),256,91,470);
-      g.fillStyle='rgba(255,255,255,.94)';
-      roundedRect(32,164,448,196,22); g.fill();
+      g.fillText(String(item.brand).toUpperCase(),256,82,470);
+      g.fillStyle='#fffdf6';
+      roundedRect(32,158,448,206,22); g.fill();
+      g.strokeStyle='rgba(25,35,40,.12)'; g.lineWidth=3; g.stroke();
       g.fillStyle=base; g.textAlign='center'; g.font='bold 37px Arial';
       const words=String(item.productName||'PRODUTO').toUpperCase().split(' ');
       let lines=[], line='';
