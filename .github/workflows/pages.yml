@@ -32,6 +32,9 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+      # Aguarda a API de artefatos propagar o upload antes da consulta do deploy.
+      - name: Aguarda publicação do artefato
+        run: sleep 10
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
