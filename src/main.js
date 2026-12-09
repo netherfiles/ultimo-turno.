@@ -55,10 +55,10 @@ cctvPanel.id = 'cctvPanel';
 cctvPanel.innerHTML = `
   <div class="cctv-shell">
     <header><div><small>MERCADO CENTRAL · SEGURANÇA</small><h2>CENTRAL CFTV</h2></div>
-      <div class="cctv-head-actions"><button id="cctvReopen">☷ CÂMERAS</button><button id="cctvClose" aria-label="Fechar">✕</button></div></header>
+      <button id="cctvClose" aria-label="Fechar">✕</button></header>
     <div class="cctv-status"><span>● ONLINE</span><span id="cctvCamName">CÂMERA 01</span><span id="cctvClock">AO VIVO</span></div>
     <nav id="cctvChoices"></nav>
-    <footer><button id="cctvNight">☾ NOTURNA: DESLIGADA</button></footer>
+    <footer><button id="cctvReopen">☷ OCULTAR CÂMERAS</button><button id="cctvNight">☾ VISÃO NOTURNA: DESLIGADA</button></footer>
   </div>`;
 document.body.appendChild(cctvPanel);
 const cctvChoices = cctvPanel.querySelector('#cctvChoices');
@@ -87,19 +87,17 @@ cctvStyle.textContent=`
 .cctv-choice.active{background:#174b4d;border-color:#65d4c9;color:#fff;box-shadow:inset 3px 0 #65d4c9}
 .cctv-shell footer{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:7px}
 #cctvNight.active{background:#164d37;border-color:#5ad49a;color:#a8ffd0}
-#cctvPanel.viewing .cctv-shell{width:auto;max-width:calc(100vw - 18px);padding:6px 8px;overflow:visible}
+#cctvPanel.viewing .cctv-shell{width:min(280px,calc(100vw - 18px));padding:7px 8px;overflow:visible}
 #cctvPanel.viewing .cctv-shell h2,
-#cctvPanel.viewing .cctv-shell header>div:first-child,
 #cctvPanel.viewing .cctv-status span:first-child,
 #cctvPanel.viewing #cctvClock{display:none}
-#cctvPanel.viewing .cctv-shell header small{font-size:7px}
 #cctvPanel.viewing .cctv-status{margin:0;font-size:8px;justify-content:flex-start}
-#cctvPanel.viewing .cctv-head-actions{gap:4px}
+#cctvPanel.viewing #cctvChoices{display:none!important}
+.cctv-shell footer{flex-wrap:wrap}
+#cctvReopen{background:#174b4d!important;border-color:#65d4c9!important}
 #cctvPanel.viewing #cctvReopen{font-size:9px;padding:6px 8px}
 #cctvPanel.viewing #cctvClose{font-size:13px;padding:3px 7px}
-#cctvPanel.viewing #cctvChoices{display:none!important}
 #cctvPanel.viewing footer{margin-top:5px}
-#cctvPanel.viewing #cctvReopen{background:#174b4d;border-color:#65d4c9}
 @media(max-width:430px){
  .cctv-shell{width:min(310px,calc(100vw - 18px))}
  #cctvPanel.viewing .cctv-shell{max-width:calc(100vw - 18px)}
@@ -116,7 +114,7 @@ function selectCCTV(i){
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
   cctvPanel.classList.add('viewing');
   cctvChoices.hidden=true;
-  cctvReopenButton.textContent='☷ TROCAR CÂMERA';
+  cctvReopenButton.textContent='☷ ABRIR LISTA DE CÂMERAS';
 }
 function setCCTVNight(on){
   cctvNightVision=!!on;
@@ -127,7 +125,7 @@ function setCCTVNight(on){
 function openCCTV(){
   cctvView=true; cctvPanel.classList.add('on'); cctvPanel.classList.remove('viewing');
   cctvChoices.hidden=false;
-  cctvReopenButton.textContent='☷ OCULTAR CÂMERAS';
+  cctvReopenButton.textContent='☷ OCULTAR LISTA DE CÂMERAS';
   cctvPanel.querySelector('#cctvClock').textContent='● TRANSMISSÃO AO VIVO';
   cctvName.textContent=world.cctvFeeds[cctvSelected].label;
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
@@ -142,7 +140,12 @@ function closeCCTV(){
   interaction.enabled=true;
 }
 cctvPanel.querySelector('#cctvClose').addEventListener('click',closeCCTV);
-cctvReopenButton.addEventListener('click',()=>{const opening=cctvChoices.hidden;cctvChoices.hidden=!opening;cctvPanel.classList.toggle('viewing',!opening);cctvReopenButton.textContent=opening?'☷ OCULTAR CÂMERAS':'☷ TROCAR CÂMERA';});
+cctvReopenButton.addEventListener('click',()=>{
+  const opening=cctvChoices.hidden;
+  cctvChoices.hidden=!opening;
+  cctvPanel.classList.toggle('viewing',!opening);
+  cctvReopenButton.textContent=opening?'☷ OCULTAR LISTA DE CÂMERAS':'☷ ABRIR LISTA DE CÂMERAS';
+});
 cctvNightButton.addEventListener('click',()=>setCCTVNight(!cctvNightVision));
 function updateCCTVFeeds(){
   if(!cctvView || mode!=='play') return;
