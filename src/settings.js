@@ -2,9 +2,9 @@
 const KEY = 'ultimo-turno:settings:v1';
 
 export const QUALITY = {
-  baixo: { dpr: 0.75, shadows: false, lights: 4,  dust: 0,    aniso: 1 },
-  medio: { dpr: 1.0,  shadows: true,  lights: 7,  dust: 220,  aniso: 4 },
-  alto:  { dpr: 1.5,  shadows: true,  lights: 10, dust: 420,  aniso: 8 }
+  baixo: { dpr: 0.75, shadows: false, lights: 4,  dust: 0,    aniso: 2 },
+  medio: { dpr: 1.0,  shadows: true,  lights: 7,  dust: 220,  aniso: 8 },
+  alto:  { dpr: 1.15, shadows: true,  lights: 10, dust: 420,  aniso: 16 }
 };
 
 export const settings = {
