@@ -215,11 +215,9 @@ const touch = new TouchControls({
     touch.flashState(player.flashOn);
   },
   onCrouch: () => {
-    // Touch is a toggle, independent of any stale keyboard modifier state.
-    player.keys.ControlLeft = false;
-    player.crouchHeld = false;
-    player.toggleCrouch = !player.toggleCrouch;
-    player.crouching = player.toggleCrouch;
+    // Explicit state transition: the same button always alternates
+    // Agachar/Levantar, without inheriting a keyboard modifier.
+    player.setCrouch(!player.toggleCrouch);
     touch.crouchState(player.toggleCrouch);
   },
   onPause: () => pause(),
