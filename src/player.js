@@ -48,7 +48,7 @@ export class Player {
     this._onKeyDown = (e) => {
       this.keys[e.code] = true;
       if (e.code === 'KeyF') this.toggleFlash();
-      if (e.code === 'KeyC') this.toggleCrouch = !this.toggleCrouch;
+      if (e.code === 'KeyC') this.setCrouch(!this.toggleCrouch);
       if (e.code === 'ControlLeft') this.crouchHeld = true;
     };
     this._onKeyUp = (e) => {
@@ -57,6 +57,16 @@ export class Player {
     };
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+  }
+
+  setCrouch(on) {
+    this.toggleCrouch = !!on;
+    this.crouchHeld = false;
+    this.keys.ControlLeft = false;
+    this.crouching = !!on;
+    // Apply the eye height immediately so a touch toggle can never leave
+    // the camera visually stuck halfway between crouch and standing.
+    this.eye = on ? EYE_CROUCH : EYE_STAND;
   }
 
   toggleFlash() {
@@ -153,7 +163,7 @@ export class Player {
     this._move(0, this.vel.z * dt);
 
     const targetEye = wantCrouch ? EYE_CROUCH : EYE_STAND;
-    this.eye += (targetEye - this.eye) * Math.min(1, dt * 9);
+    this.eye += (targetEye - this.eye) * Math.min(1, dt * 18);
 
     const spd = Math.hypot(this.vel.x, this.vel.z);
     if (spd > 0.2) {
