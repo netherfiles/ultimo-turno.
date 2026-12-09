@@ -42,37 +42,84 @@ scene.add(moon);
 
 const world = buildWorld(scene, { quality: quality() });
 
-// CFTV: render targets pequenos para manter quatro câmeras ao vivo sem
-// multiplicar o custo gráfico quando o jogador está longe da sala.
-const cctvTargets = world.cctvFeeds.map((feed) => {
-  const target = new THREE.WebGLRenderTarget(256, 144, {
-    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat, depthBuffer: true
-  });
-  feed.screen.material = new THREE.MeshBasicMaterial({ map: target.texture, toneMapped: false });
-  return target;
-});
-let cctvView = null;
+// Central de CFTV: as oito câmeras são renderizadas somente quando a
+// central está aberta, evitando custo extra durante a exploração normal.
+let cctvView = false;
+let cctvSelected = 0;
+let cctvNightVision = false;
 let cctvFrame = 0;
-const cctvRoom = new THREE.Vector3(-9.2, 0, -12.2);
-function updateCCTVFeeds() {
-  if (mode !== 'play' || player.pos.distanceToSquared(cctvRoom) > 196) return;
-  if (++cctvFrame % 6 !== 0) return;
-  const screens = world.cctvFeeds.map(feed => feed.screen);
-  const wasVisible = screens.map(screen => screen.visible);
-  const shadowAuto = renderer.shadowMap.autoUpdate;
-  try {
-    screens.forEach(screen => { screen.visible = false; });
-    renderer.shadowMap.autoUpdate = false;
-    world.cctvFeeds.forEach((feed, i) => {
-      renderer.setRenderTarget(cctvTargets[i]);
-      renderer.render(scene, feed.camera);
-    });
-  } finally {
-    renderer.setRenderTarget(null);
-    renderer.shadowMap.autoUpdate = shadowAuto;
-    screens.forEach((screen, i) => { screen.visible = wasVisible[i]; });
-  }
+const cctvPanel = document.createElement('section');
+cctvPanel.id = 'cctvPanel';
+cctvPanel.innerHTML = `
+  <div class="cctv-shell">
+    <header><div><small>MERCADO CENTRAL · SEGURANÇA</small><h2>CENTRAL DE MONITORAMENTO</h2></div>
+      <button id="cctvClose" aria-label="Fechar">✕</button></header>
+    <div class="cctv-status"><span>● SISTEMA ONLINE</span><span id="cctvCamName">CÂMERA 01</span><span id="cctvClock">AO VIVO</span></div>
+    <nav id="cctvChoices"></nav>
+    <footer><button id="cctvNight">☾ VISÃO NOTURNA: DESLIGADA</button><span>Toque numa câmera para alternar</span></footer>
+  </div>`;
+document.body.appendChild(cctvPanel);
+const cctvChoices = cctvPanel.querySelector('#cctvChoices');
+world.cctvFeeds.forEach((feed,i)=>{
+  const b=document.createElement('button');
+  b.className='cctv-choice'; b.textContent=feed.label;
+  b.addEventListener('click',()=>selectCCTV(i));
+  cctvChoices.appendChild(b);
+});
+const cctvStyle=document.createElement('style');
+cctvStyle.textContent=`
+#cctvPanel{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;padding:12px;background:linear-gradient(180deg,rgba(2,5,7,.08),rgba(2,5,7,.82));pointer-events:none;font-family:Segoe UI,Arial,sans-serif}
+#cctvPanel.on{display:flex}
+.cctv-shell{width:min(760px,100%);padding:13px 14px calc(13px + env(safe-area-inset-bottom));border:1px solid rgba(93,190,194,.42);border-radius:14px;background:rgba(5,13,17,.94);box-shadow:0 12px 50px #000;pointer-events:auto}
+.cctv-shell header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cctv-shell header small{color:#69c9c6;font-size:9px;letter-spacing:.2em}
+.cctv-shell h2{font-size:15px;letter-spacing:.08em;color:#e6f4f1;margin-top:4px}
+.cctv-shell button{font:600 11px Segoe UI,Arial,sans-serif;color:#d8e8e6;background:#12242a;border:1px solid #31545a;border-radius:7px;padding:10px;cursor:pointer}
+#cctvClose{font-size:18px;padding:5px 11px}
+.cctv-status{display:flex;justify-content:space-between;gap:8px;margin:12px 0;color:#8ca6a7;font-size:9px;letter-spacing:.1em}
+.cctv-status span:first-child{color:#6ce0a2}
+#cctvChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.cctv-choice{text-align:left;min-height:38px}
+.cctv-choice.active{background:#174b4d;border-color:#65d4c9;color:#fff;box-shadow:inset 3px 0 #65d4c9}
+.cctv-shell footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px}
+.cctv-shell footer span{font-size:9px;color:#829294}
+#cctvNight.active{background:#164d37;border-color:#5ad49a;color:#a8ffd0}
+@media(min-width:700px){#cctvPanel{align-items:flex-end}.cctv-shell{margin-bottom:18px}#cctvChoices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+`;
+document.head.appendChild(cctvStyle);
+const cctvName=cctvPanel.querySelector('#cctvCamName');
+const cctvNightButton=cctvPanel.querySelector('#cctvNight');
+function selectCCTV(i){
+  cctvSelected=(i+world.cctvFeeds.length)%world.cctvFeeds.length;
+  cctvName.textContent=world.cctvFeeds[cctvSelected].label;
+  [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
+}
+function setCCTVNight(on){
+  cctvNightVision=!!on;
+  canvas.style.filter=cctvNightVision?'grayscale(1) sepia(1) hue-rotate(65deg) saturate(2.2) contrast(1.35) brightness(1.12)':'';
+  cctvNightButton.classList.toggle('active',cctvNightVision);
+  cctvNightButton.textContent='☾ VISÃO NOTURNA: '+(cctvNightVision?'LIGADA':'DESLIGADA');
+}
+function openCCTV(){
+  cctvView=true; cctvPanel.classList.add('on');
+  cctvPanel.querySelector('#cctvClock').textContent='● TRANSMISSÃO AO VIVO';
+  selectCCTV(cctvSelected);
+  if(document.pointerLockElement) { skipUnlockPause=true; document.exitPointerLock(); }
+  if(touch.enabled) touch.enable(false);
+  interaction.enabled=false; hud.prompt(null);
+}
+function closeCCTV(){
+  cctvView=false; cctvPanel.classList.remove('on');
+  setCCTVNight(false);
+  if(touchDevice) touch.enable(true); else lockPointer();
+  interaction.enabled=true;
+}
+cctvPanel.querySelector('#cctvClose').addEventListener('click',closeCCTV);
+cctvNightButton.addEventListener('click',()=>setCCTVNight(!cctvNightVision));
+function updateCCTVFeeds(){
+  if(!cctvView || mode!=='play') return;
+  if(++cctvFrame%3!==0) return;
+  renderer.render(scene,world.cctvFeeds[cctvSelected].camera);
 }
 const audio = new AudioEngine(settings);
 const hud = new HUD();
@@ -220,7 +267,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 function doInteract() {
-  if (cctvView) { cctvView = null; hud.toast('Você saiu do monitoramento.', 2); return; }
+  if (cctvView) { closeCCTV(); return; }
   if (noteOpen) { closeNote(); return; }
   if (mode !== 'play') return;
   if (player.hidden) { leaveHide(); return; }
@@ -234,8 +281,7 @@ function doInteract() {
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && mode === 'play' && cctvView) {
-    cctvView = null;
-    hud.toast('Você saiu do monitoramento.', 2);
+    closeCCTV();
   } else if (e.code === 'KeyE' && mode === 'play' && !noteOpen) {
     doInteract();
   } else if (e.code === 'KeyE' && noteOpen) {
@@ -243,7 +289,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }
   if (e.code === 'Escape') {
-    if (cctvView) { cctvView = null; skipUnlockPause = true; }
+    if (cctvView) { closeCCTV(); skipUnlockPause = true; }
     else if (noteOpen) closeNote();
     else if (mode === 'play') pause();
   }
@@ -283,6 +329,7 @@ function handleAction(id, it, product) {
     inventory.push(product);hud.setInventory(inventory);
     audio.ui('ok');hud.toast(product.brand+' · '+product.productName+' guardado ('+inventory.length+'/7).',2.2);return;
   }
+  if (id === 'cctv:laptop') { openCCTV(); return; }
   if (id === 'hide') { enterHide(it); return; }
   if (id.startsWith('door:')) {
     const label = id.slice(5);
@@ -523,7 +570,7 @@ function tick() {
     world.update(dt * 0.3, camera.position);
   }
 
-  renderer.render(scene, cctvView ? cctvView.camera : camera);
+  renderer.render(scene, cctvView ? world.cctvFeeds[cctvSelected].camera : camera);
   frames++;
   if (frames === 5) window.__UT_READY__ = true;
 }
