@@ -202,7 +202,8 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyE' && noteOpen) {
     closeNote();
   }
-  if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }\n  if (e.code === 'Escape') {
+  if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }
+  if (e.code === 'Escape') {
     if (noteOpen) closeNote();
     else if (mode === 'play') pause();
   }
@@ -223,7 +224,8 @@ const touch = new TouchControls({
     player.setCrouch(!player.toggleCrouch);
     touch.crouchState(player.toggleCrouch);
   },
-  onPause: () => pause(),\n  onDrop: () => dropItem(),
+  onPause: () => pause(),
+  onDrop: () => dropItem(),
   onSprint: (v) => { player.touchSprint = v; }
 });
 player.touchMove = touch.move;
