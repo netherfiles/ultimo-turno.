@@ -97,24 +97,24 @@ class Products {
     const box = packageShape([[-.46,-.5],[.46,-.5],[.46,.5],[-.46,.5]],.72,.045);
     const pouch = packageShape([[-.42,-.5],[.42,-.5],[.46,.28],[.32,.5],[-.32,.5],[-.46,.28]],.36,.055);
     const soap = packageShape([[-.42,-.34],[-.32,-.48],[.32,-.48],[.42,-.34],[.42,.34],[.32,.48],[-.32,.48],[-.42,.34]],.55,.075);
-    const can = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
-    const jar = new THREE.CylinderGeometry(0.46, 0.5, 1, 12);
+    const can = new THREE.CylinderGeometry(0.5, 0.5, 1, 24);
+    const jar = new THREE.CylinderGeometry(0.46, 0.5, 1, 24);
     const bottle = new THREE.LatheGeometry([
       new THREE.Vector2(0, -0.5), new THREE.Vector2(0.28, -0.5),
       new THREE.Vector2(0.34, -0.38), new THREE.Vector2(0.34, 0.12),
       new THREE.Vector2(0.24, 0.27), new THREE.Vector2(0.13, 0.34),
       new THREE.Vector2(0.12, 0.48), new THREE.Vector2(0.1, 0.5),
       new THREE.Vector2(0, 0.5)
-    ], 12);
+    ], 24);
     const detergent = new THREE.LatheGeometry([
       new THREE.Vector2(0, -0.5), new THREE.Vector2(0.38, -0.5),
       new THREE.Vector2(0.42, -0.32), new THREE.Vector2(0.4, 0.22),
       new THREE.Vector2(0.28, 0.38), new THREE.Vector2(0.18, 0.4),
       new THREE.Vector2(0.17, 0.5), new THREE.Vector2(0, 0.5)
-    ], 12);
+    ], 24);
     const bread = new THREE.CapsuleGeometry(0.28, 0.42, 3, 8);
     const tube = new THREE.CapsuleGeometry(0.22, 0.46, 3, 8);
-    const roll = new THREE.CylinderGeometry(0.42, 0.42, 1, 12);
+    const roll = new THREE.CylinderGeometry(0.42, 0.42, 1, 20);
     // Silhuetas próprias: garrafa de leite, cunha de queijo, tablete,
     // pacote flexível de massa e pote de iogurte.
     const milk = new THREE.LatheGeometry([
@@ -123,7 +123,7 @@ class Products {
       new THREE.Vector2(0.23,0.28), new THREE.Vector2(0.13,0.34),
       new THREE.Vector2(0.13,0.46), new THREE.Vector2(0.09,0.5),
       new THREE.Vector2(0,0.5)
-    ], 16);
+    ], 24);
     const cheeseShape = new THREE.Shape();
     cheeseShape.moveTo(-0.5,-0.5); cheeseShape.lineTo(0.5,-0.5);
     cheeseShape.lineTo(0.5,0.18); cheeseShape.lineTo(-0.5,0.5);
@@ -143,7 +143,7 @@ class Products {
     });
     butter.translate(0,0,-0.36);
     const pasta = packageShape([[-.42,-.5],[.42,-.5],[.48,.24],[.32,.5],[-.32,.5],[-.48,.24]],.24,.035);
-    const yogurt = new THREE.CylinderGeometry(0.42,0.32,0.72,16);
+    const yogurt = new THREE.CylinderGeometry(0.42,0.32,0.72,24);
     const geometries = { carton: box, pouch, soap, can, jar, bottle, detergent, spray: bottle, bread, tube, roll, milk, cheese, butter, pasta, yogurt, box };
     const groups = new Map();
     for (const item of this.items) {
@@ -178,6 +178,33 @@ class Products {
       if(interactables)interactables.push(mesh);
       if (typeof this.onBatch==='function') this.onBatch(mesh,items);
     }
+    // Detalhes físicos em lotes: tampas, lacres e bordas metálicas.
+    const capGeo = new THREE.CylinderGeometry(0.16, 0.19, 0.12, 16);
+    const lidGeo = new THREE.CylinderGeometry(0.49, 0.49, 0.035, 24);
+    const capItems = this.items.filter(it => ['bottle','milk','detergent','spray','jar'].includes(it.type));
+    const lidItems = this.items.filter(it => ['can','yogurt'].includes(it.type));
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xd7d9d5, roughness: 0.42, metalness: 0.12 });
+    const lidMat = new THREE.MeshStandardMaterial({ color: 0xc7cbd0, roughness: 0.32, metalness: 0.68 });
+    if (capItems.length) {
+      const caps = new THREE.InstancedMesh(capGeo, capMat, capItems.length);
+      capItems.forEach((it,i) => {
+        pos.set(it.x, it.y + it.h * 0.49, it.z);
+        quat.setFromAxisAngle(new THREE.Vector3(0,1,0), it.rotY);
+        scale.set(it.w * (it.type === 'detergent' ? 0.23 : 0.15), it.h * 0.07, it.d * (it.type === 'detergent' ? 0.23 : 0.15));
+        matrix.compose(pos,quat,scale); caps.setMatrixAt(i,matrix);
+      });
+      caps.instanceMatrix.needsUpdate = true; caps.frustumCulled = false; scene.add(caps);
+    }
+    if (lidItems.length) {
+      const lids = new THREE.InstancedMesh(lidGeo, lidMat, lidItems.length);
+      lidItems.forEach((it,i) => {
+        pos.set(it.x, it.y + it.h * 0.49, it.z);
+        quat.setFromAxisAngle(new THREE.Vector3(0,1,0), it.rotY);
+        scale.set(it.w * 0.94, it.h * 0.035, it.d * 0.94);
+        matrix.compose(pos,quat,scale); lids.setMatrixAt(i,matrix);
+      });
+      lids.instanceMatrix.needsUpdate = true; lids.frustumCulled = false; scene.add(lids);
+    }
     // Rótulos de marcas: uma textura por marca e um único lote instanciado por marca.
     // Os painéis ficam voltados para os dois lados da gôndola, sem criar um draw call por produto.
     const brandGroups = new Map();
@@ -206,21 +233,33 @@ class Products {
         'Rexona':['#0879a8','#ffffff'], 'Colgate':['#df2534','#ffffff'], 'Oral-B':['#164c9c','#ffffff']
       };
       const style = brandStyles[brand] || ['#344b60','#ffffff'];
-      g.fillStyle = style[0]; g.fillRect(0, 0, 256, 256);
-      g.fillStyle=style[1];g.beginPath();g.moveTo(0,0);g.lineTo(256,0);g.lineTo(256,62);g.lineTo(0,104);g.closePath();g.fill();
-      g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.arc(220,210,95,0,Math.PI*2);g.fill();
-      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 256, 34);
-      g.fillStyle = style[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = brand.length > 12 ? 'bold 29px Arial' : 'bold 40px Arial';
-      g.fillText(brand.toUpperCase(), 128, 94, 232);
-      g.fillStyle = 'rgba(255,255,255,.96)'; g.fillRect(12, 132, 232, 94);
-      g.fillStyle = '#20252b'; g.font = 'bold 21px Arial';
-      const sample = items[0].productName || 'PRODUTO';
-      g.fillText(sample.toUpperCase(), 128, 168, 218);
-      g.font = 'bold 13px Arial'; g.fillText('MERCADO CENTRAL • LINHA SELECIONADA', 128, 193, 220);
-      g.fillStyle='#fff';g.fillRect(164,207,76,43);g.fillStyle='#171717';
-      for(let bx=170;bx<234;bx+=5)g.fillRect(bx,212,1+(bx%4),28);
-      g.font='9px Arial';g.fillText('789'+String(items[0].id).padStart(9,'0'),202,245,72);
+      const accent = ['#f5c542','#e7ecef','#e56c43','#77b7a4'][items[0].id % 4];
+      const gradient = g.createLinearGradient(0,0,256,256);
+      gradient.addColorStop(0,style[0]); gradient.addColorStop(1,'#17212b');
+      g.fillStyle=gradient; g.fillRect(0,0,256,256);
+      g.fillStyle=accent; g.beginPath(); g.moveTo(0,0); g.lineTo(256,0); g.lineTo(256,42); g.lineTo(0,94); g.closePath(); g.fill();
+      g.fillStyle='rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(0,160); g.lineTo(256,95); g.lineTo(256,256); g.lineTo(0,256); g.closePath(); g.fill();
+      g.fillStyle='rgba(0,0,0,.2)'; g.fillRect(0,0,256,18);
+      g.fillStyle=style[1]; g.textAlign='center'; g.textBaseline='middle';
+      g.font=brand.length>12?'bold 27px Arial':'bold 35px Arial';
+      g.fillText(brand.toUpperCase(),128,62,232);
+      g.fillStyle='#fff'; g.fillRect(13,112,230,104);
+      g.fillStyle=style[0]; g.fillRect(13,112,8,104);
+      g.fillStyle='#6b7075'; g.font='bold 10px Arial'; g.textAlign='left';
+      g.fillText('LINHA MERCADO CENTRAL',31,130);
+      const sample=items[0].productName||'PRODUTO';
+      g.fillStyle='#18212a'; g.font='bold 20px Arial'; g.textAlign='left';
+      const words=sample.toUpperCase().split(' ');
+      let line='', lines=[], max=23;
+      for(const word of words){const test=line?line+' '+word:word;if(test.length>max&&line){lines.push(line);line=word;}else line=test;}
+      if(line)lines.push(line);
+      lines.slice(0,2).forEach((v,i)=>g.fillText(v,31,158+i*23,194));
+      g.fillStyle=accent; g.fillRect(31,194,108,5);
+      g.fillStyle='#fff'; g.font='bold 9px Arial'; g.fillText('QUALIDADE • SABOR • CONFIANÇA',31,207);
+      g.fillStyle='#fff'; g.fillRect(178,222,65,27); g.fillStyle='#171717';
+      for(let bx=183;bx<238;bx+=4)g.fillRect(bx,225,1+(bx%3),19);
+      g.fillStyle='#fff'; g.font='9px Arial'; g.textAlign='right';
+      g.fillText('789'+String(items[0].id).padStart(9,'0'),243,258);
       const brandMap = tex(brandCanvas, 1, 1, 2);
       const labelMat = new THREE.MeshStandardMaterial({
         map: brandMap, roughness: 0.72, metalness: 0,
