@@ -223,7 +223,9 @@ export function buildWorld(scene, o) {
     p.position.set(i === 0 ? -0.95 : 0.95, 1.35, 0);
     p.castShadow = false;
     auto.add(p);
-    const col = { x0: p.position.x - 0.95, x1: p.position.x + 0.95, z0: 14.9, z1: 15.15, h: 2.5, active: true, auto: true };
+    // O colisor acompanha o painel: a abertura central fica realmente livre
+    // quando as duas folhas deslizam para os lados.
+    const col = { x0: p.position.x - 0.95, x1: p.position.x + 0.95, z0: 14.96, z1: 15.04, h: 2.5, active: true, auto: true };
     colliders.push(col);
     autoPanels.push({ mesh: p, col, closed: p.position.x, open: i === 0 ? -1.9 : 1.9 });
   }
@@ -862,19 +864,23 @@ export function buildWorld(scene, o) {
       }
     }
 
-    // portas automáticas
+    // Portas automáticas com histerese: abrem antes da aproximação e
+    // só começam a fechar quando o jogador já se afastou bem da entrada.
     for (const a of autoDoors) {
       const dist = camPos.distanceTo(a.center);
-      const shouldOpen = dist < 3.6;
-      if (shouldOpen !== a.open) {
-        a.open = shouldOpen;
-        for (const p of a.panels) p.mesh.position.x += 0; // mantém referência
-      }
+      if (!a.open && dist < 4.6) a.open = true;
+      else if (a.open && dist > 5.6) a.open = false;
+
       for (const p of a.panels) {
         const target = a.open ? p.open : p.closed;
-        p.mesh.position.x += (target - p.mesh.position.x) * Math.min(1, dt * 5);
+        p.mesh.position.x += (target - p.mesh.position.x) * Math.min(1, dt * 7);
+
+        // Colisor sincronizado com a posição real da folha. Não desligamos
+        // toda a barreira: apenas liberamos o vão central entre os painéis.
+        p.col.x0 = p.mesh.position.x - 0.95;
+        p.col.x1 = p.mesh.position.x + 0.95;
+        p.col.active = true;
       }
-      a.panels.forEach(p => { p.col.active = !a.open; });
     }
 
     // lâmpada piscando
