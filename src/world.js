@@ -954,7 +954,7 @@ export function buildWorld(scene, o) {
     c.updateProjectionMatrix();
     return c;
   });
-  const cctvFeeds = monitorScreens.slice(0, 4).map((screen, i) => ({
+  const cctvFeeds = monitorScreens.slice(1, 5).map((screen, i) => ({
     camera: cctvCameras[i], screen, label: ['ENTRADA / CAIXAS', 'CORREDOR ESQUERDO', 'ACESSO LATERAL', 'CORREDOR DIREITO'][i]
   }));
   // As telas ficam identificadas no centro de monitoramento.
