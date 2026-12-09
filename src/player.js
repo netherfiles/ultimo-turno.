@@ -163,9 +163,7 @@ export class Player {
       this.vel.set(0, 0, 0);
       this.camera.position.set(this.hideSpot.x, this.hideSpot.y + 1.52, this.hideSpot.z);
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    this.leftHand.group.visible=!this.flashOn;
-    this.rightHand.group.visible=true;
-    this.rightHand.flashlight.visible=this.flashOn;
+      this.handRig.visible=false;
       this.flash.intensity += (0 - this.flash.intensity) * Math.min(1, dt * 12);
       return;
     }
@@ -229,6 +227,9 @@ export class Player {
     this.handRig.visible=true;
         this.camera.position.set(this.pos.x + bobX * Math.cos(this.yaw), this.pos.y + this.eye + bobY, this.pos.z - bobX * Math.sin(this.yaw));
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.leftHand.group.visible=!this.flashOn;
+    this.rightHand.group.visible=true;
+    this.rightHand.flashlight.visible=this.flashOn;
 
     this.flash.intensity += ((this.flashOn ? 13 : 0) - this.flash.intensity) * Math.min(1, dt * 12);
     const cp = this.camera.position;
