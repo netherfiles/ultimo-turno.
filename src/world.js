@@ -998,7 +998,7 @@ export function buildWorld(scene, o) {
       const hit=new THREE.Mesh(new THREE.BoxGeometry(.86,1.05,1.12),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false,side:THREE.DoubleSide}));
       // A caixa alcança a altura do olhar em primeira pessoa para a mira central detectar o carrinho.
       hit.position.set(0,1.43,0); g.add(hit);
-      hit.userData.interact={id:'cart:'+ (carts.length-1),label:'Empurrar carrinho'};
+      hit.userData.interact={id:'cart:'+ (carts.length-1),label:'Segurar carrinho'};
       interactables.push(hit);
     }
   }
@@ -1294,18 +1294,36 @@ export function buildWorld(scene, o) {
   return {
     colliders, interactables, doors, autoDoors, lamps, lights, roomLights,
     cctvFeeds, update, setLightsOff, toggleRoomLights, doorByRoom,
-    pushCart(index, yaw) {
+    startCarryCart(index) {
       const item=carts[index];
       if(!item || !item.interactable) return false;
-      const dx=-Math.sin(yaw)*0.9, dz=-Math.cos(yaw)*0.9;
-      const nx=item.group.position.x+dx, nz=item.group.position.z+dz;
-      const blocked=colliders.some(c=>c!==item.collider && c.active!==false && nx+.42>c.x0 && nx-.42<c.x1 && nz+.62>c.z0 && nz-.62<c.z1);
-      if(blocked) return false;
-      item.group.position.set(nx,0,nz);
-      item.collider.x0=nx-.42; item.collider.x1=nx+.42;
-      item.collider.z0=nz-.62; item.collider.z1=nz+.62;
+      if(item.carried) return true;
+      if(carts.some(c=>c.carried)) return false;
+      item.carried=true;
+      item.collider.active=false;
       return true;
     },
+    dropCarriedCart() {
+      const item=carts.find(c=>c.carried);
+      if(!item) return false;
+      item.carried=false;
+      const p=item.group.position;
+      item.collider.x0=p.x-.42;item.collider.x1=p.x+.42;
+      item.collider.z0=p.z-.62;item.collider.z1=p.z+.62;
+      item.collider.active=true;
+      return true;
+    },
+    updateCarriedCart(playerPos,yaw) {
+      const item=carts.find(c=>c.carried);
+      if(!item) return;
+      const forwardX=-Math.sin(yaw), forwardZ=-Math.cos(yaw);
+      const x=playerPos.x+forwardX*1.02, z=playerPos.z+forwardZ*1.02;
+      item.group.position.set(x,0,z);
+      item.group.rotation.y=yaw+Math.PI;
+      item.collider.x0=x-.42;item.collider.x1=x+.42;
+      item.collider.z0=z-.62;item.collider.z1=z+.62;
+    },
+    hasCarriedCart() { return carts.some(c=>c.carried); },
     setProductVisible(item, visible, position) {
       if(!item||!item.mesh)return;
       const p=position||item;
