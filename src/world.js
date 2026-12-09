@@ -170,6 +170,13 @@ class Products {
     };
     function packageArtwork(item) {
       const c = cvs(512, 512), g = c.getContext('2d');
+      const roundedRect = (x,y,w,h,r) => {
+        g.beginPath(); g.moveTo(x+r,y); g.lineTo(x+w-r,y);
+        g.quadraticCurveTo(x+w,y,x+w,y+r); g.lineTo(x+w,y+h-r);
+        g.quadraticCurveTo(x+w,y+h,x+w-r,y+h); g.lineTo(x+r,y+h);
+        g.quadraticCurveTo(x,y+h,x,y+h-r); g.lineTo(x,y+r);
+        g.quadraticCurveTo(x,y,x+r,y); g.closePath();
+      };
       const style = brandStyles[item.brand] || ['#344b60','#ffffff'];
       const base = style[0], ink = style[1];
       const type = item.type;
@@ -184,7 +191,7 @@ class Products {
       g.font=item.brand.length>12?'bold 43px Arial':'bold 54px Arial';
       g.fillText(String(item.brand).toUpperCase(),256,91,470);
       g.fillStyle='rgba(255,255,255,.94)';
-      g.beginPath(); g.roundRect(32,164,448,196,22); g.fill();
+      roundedRect(32,164,448,196,22); g.fill();
       g.fillStyle=base; g.textAlign='center'; g.font='bold 37px Arial';
       const words=String(item.productName||'PRODUTO').toUpperCase().split(' ');
       let lines=[], line='';
@@ -200,7 +207,7 @@ class Products {
       g.fillStyle=artColor; g.strokeStyle='rgba(20,30,40,.24)'; g.lineWidth=5;
       if(['can','jar','yogurt'].includes(type)){g.beginPath();g.ellipse(0,0,54,28,0,0,Math.PI*2);g.fill();g.stroke();}
       else if(['bottle','milk','detergent','spray'].includes(type)){g.beginPath();g.moveTo(-34,35);g.lineTo(-38,-12);g.quadraticCurveTo(-38,-32,-18,-34);g.lineTo(-12,-58);g.lineTo(12,-58);g.lineTo(18,-34);g.quadraticCurveTo(38,-32,38,-12);g.lineTo(34,35);g.closePath();g.fill();g.stroke();}
-      else {g.beginPath();g.roundRect(-58,-34,116,68,12);g.fill();g.stroke();}
+      else {roundedRect(-58,-34,116,68,12);g.fill();g.stroke();}
       g.restore();
       g.fillStyle='#fff'; g.font='bold 19px Arial'; g.textAlign='center';
       g.fillText(type==='cleaning'||type==='detergent'?'LIMPEZA PROFUNDA':
