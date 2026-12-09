@@ -614,7 +614,7 @@ function tick() {
     if (!cctvView) {
       updateGamepad(dt);
       player.update(dt);
-      world.updateCarriedCart(player.pos,player.yaw);
+      world.updateCarriedCart(player.pos,camera);
       interaction.update();
     } else {
       hud.prompt(null);
