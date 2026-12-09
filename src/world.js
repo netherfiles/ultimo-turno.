@@ -995,8 +995,9 @@ export function buildWorld(scene, o) {
     const record={group:g,collider,interactable};
     carts.push(record);
     if(interactable){
-      const hit=new THREE.Mesh(new THREE.BoxGeometry(.68,.52,1.02),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
-      hit.position.set(0,.83,0); g.add(hit);
+      const hit=new THREE.Mesh(new THREE.BoxGeometry(.86,1.05,1.12),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false,side:THREE.DoubleSide}));
+      // A caixa alcança a altura do olhar em primeira pessoa para a mira central detectar o carrinho.
+      hit.position.set(0,1.43,0); g.add(hit);
       hit.userData.interact={id:'cart:'+ (carts.length-1),label:'Empurrar carrinho'};
       interactables.push(hit);
     }
