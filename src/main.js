@@ -11,21 +11,21 @@ import { Funcionario } from './monster.js';
 
 loadSettings();
 
-// No celular, começa na qualidade baixa para manter o jogo fluido.
+// Perfil médio como padrão no celular: alvo de renderização 720p.
 const touchDevice = isTouchDevice();
 if (touchDevice && !localStorage.getItem('ultimo-turno:settings:v1')) {
-  settings.quality = 'baixo';
+  settings.quality = 'medio';
   settings.fov = 82;
 }
 
 // ------------------------------------------------------------ render
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !touchDevice, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().dpr));
 renderer.shadowMap.enabled = quality().shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -410,7 +410,11 @@ function userFacingNote(text) { hud.toast(text, 4); }
 // ------------------------------------------------------------ resize
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
-  renderer.setSize(w, h, false);
+  // 720 linhas de renderização; a largura acompanha a proporção real da tela.
+  // Em 16:9 isso resulta em 1280x720; em telas ultrawide evita esticar a imagem.
+  const renderH = Math.min(720, Math.max(1, Math.round(h)));
+  const renderW = Math.max(1, Math.round(renderH * (w / h)));
+  renderer.setSize(renderW, renderH, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
