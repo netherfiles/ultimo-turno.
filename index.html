@@ -72,7 +72,7 @@
   #menu:before{content:"";position:absolute;inset:0;
     background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
     opacity:.5;pointer-events:none}
-  .brand{font-size:11px;letter-spacing:.44em;color:var(--red2);text-transform:uppercase}
+  #buildVersion{position:absolute;right:clamp(22px,5vw,72px);top:22px;z-index:2;padding:8px 11px;border:1px solid rgba(224,87,75,.42);border-radius:4px;background:rgba(8,10,12,.72);color:#e9a098;font:600 10px/1.2 "Segoe UI",Roboto,sans-serif;letter-spacing:.13em;text-transform:uppercase;font-variant-numeric:tabular-nums}\n  .brand{font-size:11px;letter-spacing:.44em;color:var(--red2);text-transform:uppercase}
   h1{font-size:clamp(38px,7vw,86px);font-weight:700;letter-spacing:.02em;line-height:.94;
     margin:14px 0 10px}
   h1 span{color:var(--red)}
@@ -146,7 +146,7 @@
     #flash{display:none}
     #cross{width:5px;height:5px;margin:-2.5px 0 0 -2.5px}
     #toast{top:56%;width:84%;text-align:center;font-size:12px}
-    #menu{padding:0 22px;justify-content:flex-start;padding-top:6vh;overflow:auto;z-index:15}
+    #menu{padding:0 22px;justify-content:flex-start;padding-top:6vh;overflow:auto;z-index:15}\n    #buildVersion{top:10px;right:12px;padding:6px 8px;font-size:8px;letter-spacing:.08em}
     h1{font-size:44px;margin:8px 0 8px}
     .brand{font-size:9px;letter-spacing:.3em}
     .sub{font-size:12px;line-height:1.5;max-width:100%}
@@ -174,7 +174,7 @@
   <div id="flash" class="off">Lanterna desligada</div>
   <div id="toast"></div>\n  <div id="inventory" aria-label="Inventário: 0 de 7 itens"></div>
 </div>
-<div id="menu">
+<div id="menu">\n  <div id="buildVersion" aria-label="Versão do jogo">VERSÃO 0.3.3 · BUILD UT-2026.12.09-B</div>
   <div class="brand">Mercado Central · Expediente noturno</div>
   <h1>ÚLTIMO<br><span>TURNO</span></h1>
   <p class="sub">Você foi contratado para o turno da madrugada. Organize as prateleiras,
