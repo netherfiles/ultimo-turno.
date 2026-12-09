@@ -80,14 +80,21 @@ cctvStyle.textContent=`
 .cctv-status{display:flex;justify-content:space-between;gap:6px;margin:8px 0;color:#8ca6a7;font-size:8px;letter-spacing:.06em}
 .cctv-status span:first-child{color:#6ce0a2}
 #cctvChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#cctvChoices[hidden]{display:none!important}
 .cctv-choice{text-align:left;min-height:34px;font-size:9px!important}
 .cctv-choice.active{background:#174b4d;border-color:#65d4c9;color:#fff;box-shadow:inset 3px 0 #65d4c9}
 .cctv-shell footer{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:7px}
 #cctvNight.active{background:#164d37;border-color:#5ad49a;color:#a8ffd0}
 #cctvPanel.viewing .cctv-shell{width:auto;max-width:calc(100vw - 18px);padding:6px 8px;overflow:visible}
-#cctvPanel.viewing .cctv-shell h2{display:none}
+#cctvPanel.viewing .cctv-shell h2,
+#cctvPanel.viewing .cctv-shell header>div,
+#cctvPanel.viewing .cctv-status span:first-child,
+#cctvPanel.viewing #cctvClock{display:none}
 #cctvPanel.viewing .cctv-shell header small{font-size:7px}
-#cctvPanel.viewing .cctv-status{margin:5px 0 0;font-size:7px}
+#cctvPanel.viewing .cctv-status{margin:0;font-size:8px;justify-content:flex-start}
+#cctvPanel.viewing .cctv-head-actions{gap:4px}
+#cctvPanel.viewing #cctvReopen{font-size:9px;padding:6px 8px}
+#cctvPanel.viewing #cctvClose{font-size:13px;padding:3px 7px}
 #cctvPanel.viewing #cctvChoices{display:none!important}
 #cctvPanel.viewing footer{margin-top:5px}
 #cctvPanel.viewing #cctvReopen{background:#174b4d;border-color:#65d4c9}
@@ -106,7 +113,7 @@ function selectCCTV(i){
   cctvName.textContent=world.cctvFeeds[cctvSelected].label;
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
   cctvPanel.classList.add('viewing');
-  cctvChoices.style.display='none';
+  cctvChoices.hidden=true;
 }
 function setCCTVNight(on){
   cctvNightVision=!!on;
@@ -116,7 +123,7 @@ function setCCTVNight(on){
 }
 function openCCTV(){
   cctvView=true; cctvPanel.classList.add('on'); cctvPanel.classList.remove('viewing');
-  cctvChoices.style.display='grid';
+  cctvChoices.hidden=false;
   cctvPanel.querySelector('#cctvClock').textContent='● TRANSMISSÃO AO VIVO';
   cctvName.textContent=world.cctvFeeds[cctvSelected].label;
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
@@ -131,7 +138,7 @@ function closeCCTV(){
   interaction.enabled=true;
 }
 cctvPanel.querySelector('#cctvClose').addEventListener('click',closeCCTV);
-cctvReopenButton.addEventListener('click',()=>{cctvPanel.classList.remove('viewing');cctvChoices.style.display='grid';});
+cctvReopenButton.addEventListener('click',()=>{cctvPanel.classList.remove('viewing');cctvChoices.hidden=false;});
 cctvNightButton.addEventListener('click',()=>setCCTVNight(!cctvNightVision));
 function updateCCTVFeeds(){
   if(!cctvView || mode!=='play') return;
