@@ -94,27 +94,57 @@ class Products {
   build(scene, interactables) {
     // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
     const packageShape=(pts,depth=.72,bevel=.035)=>{const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:6});g.translate(0,0,-depth/2);return g;};
-    const box=packageShape([[-.46,-.5],[.46,-.5],[.46,.34],[.28,.5],[-.28,.5],[-.46,.34]],.72,.025);
-    const pouchShape=new THREE.Shape();pouchShape.moveTo(-.34,-.5);pouchShape.quadraticCurveTo(-.48,-.42,-.43,-.22);pouchShape.lineTo(-.38,.28);pouchShape.quadraticCurveTo(-.34,.48,-.2,.5);pouchShape.lineTo(.2,.5);pouchShape.quadraticCurveTo(.34,.48,.38,.28);pouchShape.lineTo(.43,-.22);pouchShape.quadraticCurveTo(.48,-.42,.34,-.5);pouchShape.closePath();
-    const pouch=new THREE.ExtrudeGeometry(pouchShape,{depth:.34,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.045,bevelThickness:.035,curveSegments:12});pouch.translate(0,0,-.17);
-    const soapShape=new THREE.Shape();soapShape.moveTo(-.38,-.27);soapShape.quadraticCurveTo(-.48,-.5,-.22,-.5);soapShape.lineTo(.22,-.5);soapShape.quadraticCurveTo(.48,-.5,.38,-.27);soapShape.lineTo(.38,.27);soapShape.quadraticCurveTo(.48,.5,.22,.5);soapShape.lineTo(-.22,.5);soapShape.quadraticCurveTo(-.48,.5,-.38,.27);soapShape.closePath();
-    const soap=new THREE.ExtrudeGeometry(soapShape,{depth:.5,bevelEnabled:true,bevelSegments:5,steps:1,bevelSize:.06,bevelThickness:.045,curveSegments:12});soap.translate(0,0,-.25);
-    const can=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.39,-.5),new THREE.Vector2(.44,-.46),new THREE.Vector2(.44,.43),new THREE.Vector2(.4,.49),new THREE.Vector2(.34,.5),new THREE.Vector2(0,.5)],24);
-    const jar=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.34,-.5),new THREE.Vector2(.43,-.43),new THREE.Vector2(.44,.12),new THREE.Vector2(.39,.28),new THREE.Vector2(.31,.34),new THREE.Vector2(.31,.42),new THREE.Vector2(.35,.44),new THREE.Vector2(.35,.5),new THREE.Vector2(0,.5)],24);
-    const bottle=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.31,-.5),new THREE.Vector2(.36,-.44),new THREE.Vector2(.36,.17),new THREE.Vector2(.33,.25),new THREE.Vector2(.22,.34),new THREE.Vector2(.14,.39),new THREE.Vector2(.14,.48),new THREE.Vector2(.12,.5),new THREE.Vector2(0,.5)],24);
-    const detergent=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.39,-.5),new THREE.Vector2(.44,-.43),new THREE.Vector2(.44,.18),new THREE.Vector2(.39,.31),new THREE.Vector2(.29,.38),new THREE.Vector2(.2,.39),new THREE.Vector2(.2,.49),new THREE.Vector2(.17,.5),new THREE.Vector2(0,.5)],24);
-    const bread=new THREE.CapsuleGeometry(.34,.34,6,16);
-    const tube=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.13,-.5),new THREE.Vector2(.17,-.44),new THREE.Vector2(.23,.28),new THREE.Vector2(.22,.4),new THREE.Vector2(.18,.46),new THREE.Vector2(.1,.48),new THREE.Vector2(0,.48)],20);
-    const roll=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.36,-.5),new THREE.Vector2(.42,-.46),new THREE.Vector2(.42,.46),new THREE.Vector2(.36,.5),new THREE.Vector2(0,.5)],24);
-    const milkShape=new THREE.Shape();milkShape.moveTo(-.42,-.5);milkShape.lineTo(.42,-.5);milkShape.lineTo(.42,.28);milkShape.lineTo(.12,.43);milkShape.lineTo(.12,.5);milkShape.lineTo(-.12,.5);milkShape.lineTo(-.12,.43);milkShape.lineTo(-.42,.28);milkShape.closePath();
-    const milk=new THREE.ExtrudeGeometry(milkShape,{depth:.58,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.025,bevelThickness:.025});milk.translate(0,0,-.29);
-    const cheeseShape=new THREE.Shape();cheeseShape.moveTo(-.5,-.5);cheeseShape.lineTo(.5,-.5);cheeseShape.lineTo(.5,.12);cheeseShape.quadraticCurveTo(.05,.27,-.5,.5);cheeseShape.closePath();
-    const cheese=new THREE.ExtrudeGeometry(cheeseShape,{depth:.66,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.03,curveSegments:8});cheese.translate(0,0,-.33);
-    const butterShape=new THREE.Shape();butterShape.moveTo(-.5,-.32);butterShape.quadraticCurveTo(-.5,-.42,-.38,-.42);butterShape.lineTo(.38,-.42);butterShape.quadraticCurveTo(.5,-.42,.5,-.3);butterShape.lineTo(.5,.3);butterShape.quadraticCurveTo(.5,.42,.38,.42);butterShape.lineTo(-.38,.42);butterShape.quadraticCurveTo(-.5,.42,-.5,.3);butterShape.closePath();
-    const butter=new THREE.ExtrudeGeometry(butterShape,{depth:.62,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.045,bevelThickness:.035,curveSegments:8});butter.translate(0,0,-.31);
-    const pasta=packageShape([[-.34,-.5],[.34,-.5],[.4,-.3],[.36,.34],[.24,.5],[-.24,.5],[-.36,.34],[-.4,-.3]],.22,.025);
-    const yogurt=new THREE.LatheGeometry([new THREE.Vector2(0,-.5),new THREE.Vector2(.27,-.5),new THREE.Vector2(.32,-.42),new THREE.Vector2(.42,.35),new THREE.Vector2(.44,.45),new THREE.Vector2(.4,.5),new THREE.Vector2(0,.5)],24);
-    const geometries={carton:box,pouch,soap,can,jar,bottle,detergent,spray:bottle,bread,tube,roll,milk,cheese,butter,pasta,yogurt,box};
+    const box = packageShape([[-.46,-.5],[.46,-.5],[.46,.5],[-.46,.5]],.72,.045);
+    const pouch = packageShape([[-.42,-.5],[.42,-.5],[.46,.28],[.32,.5],[-.32,.5],[-.46,.28]],.36,.055);
+    const soap = packageShape([[-.42,-.34],[-.32,-.48],[.32,-.48],[.42,-.34],[.42,.34],[.32,.48],[-.32,.48],[-.42,.34]],.55,.075);
+    const can = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+    const jar = new THREE.CylinderGeometry(0.46, 0.5, 1, 12);
+    const bottle = new THREE.LatheGeometry([
+      new THREE.Vector2(0, -0.5), new THREE.Vector2(0.28, -0.5),
+      new THREE.Vector2(0.34, -0.38), new THREE.Vector2(0.34, 0.12),
+      new THREE.Vector2(0.24, 0.27), new THREE.Vector2(0.13, 0.34),
+      new THREE.Vector2(0.12, 0.48), new THREE.Vector2(0.1, 0.5),
+      new THREE.Vector2(0, 0.5)
+    ], 12);
+    const detergent = new THREE.LatheGeometry([
+      new THREE.Vector2(0, -0.5), new THREE.Vector2(0.38, -0.5),
+      new THREE.Vector2(0.42, -0.32), new THREE.Vector2(0.4, 0.22),
+      new THREE.Vector2(0.28, 0.38), new THREE.Vector2(0.18, 0.4),
+      new THREE.Vector2(0.17, 0.5), new THREE.Vector2(0, 0.5)
+    ], 12);
+    const bread = new THREE.CapsuleGeometry(0.28, 0.42, 3, 8);
+    const tube = new THREE.CapsuleGeometry(0.22, 0.46, 3, 8);
+    const roll = new THREE.CylinderGeometry(0.42, 0.42, 1, 12);
+    // Silhuetas próprias: garrafa de leite, cunha de queijo, tablete,
+    // pacote flexível de massa e pote de iogurte.
+    const milk = new THREE.LatheGeometry([
+      new THREE.Vector2(0,-0.5), new THREE.Vector2(0.25,-0.5),
+      new THREE.Vector2(0.29,-0.40), new THREE.Vector2(0.29,0.18),
+      new THREE.Vector2(0.23,0.28), new THREE.Vector2(0.13,0.34),
+      new THREE.Vector2(0.13,0.46), new THREE.Vector2(0.09,0.5),
+      new THREE.Vector2(0,0.5)
+    ], 16);
+    const cheeseShape = new THREE.Shape();
+    cheeseShape.moveTo(-0.5,-0.5); cheeseShape.lineTo(0.5,-0.5);
+    cheeseShape.lineTo(0.5,0.18); cheeseShape.lineTo(-0.5,0.5);
+    cheeseShape.closePath();
+    const cheese = new THREE.ExtrudeGeometry(cheeseShape, {
+      depth:0.72, bevelEnabled:true, bevelSegments:2, steps:1,
+      bevelSize:0.035, bevelThickness:0.035, curveSegments:3
+    });
+    cheese.translate(0,0,-0.36);
+    const butterShape = new THREE.Shape();
+    butterShape.moveTo(-0.5,-0.38); butterShape.lineTo(0.5,-0.38);
+    butterShape.lineTo(0.5,0.38); butterShape.lineTo(-0.5,0.38);
+    butterShape.closePath();
+    const butter = new THREE.ExtrudeGeometry(butterShape, {
+      depth:0.72, bevelEnabled:true, bevelSegments:3, steps:1,
+      bevelSize:0.07, bevelThickness:0.07, curveSegments:4
+    });
+    butter.translate(0,0,-0.36);
+    const pasta = packageShape([[-.42,-.5],[.42,-.5],[.48,.24],[.32,.5],[-.32,.5],[-.48,.24]],.24,.035);
+    const yogurt = new THREE.CylinderGeometry(0.42,0.32,0.72,16);
+    const geometries = { carton: box, pouch, soap, can, jar, bottle, detergent, spray: bottle, bread, tube, roll, milk, cheese, butter, pasta, yogurt, box };
     const groups = new Map();
     for (const item of this.items) {
       const type = geometries[item.type] ? item.type : 'carton';
@@ -160,53 +190,41 @@ class Products {
     const panelGeo = new THREE.PlaneGeometry(1, 1);
     for (const [brandKey, items] of brandGroups) {
       const brand=items[0].brand;
-      const brandCanvas=cvs(512,512),g=brandCanvas.getContext('2d');
-      // Path helper: avoids CanvasRenderingContext2D.roundRect, which is absent in some embedded Android browsers.
-      const roundedRect=(ctx,x,y,w,h,r)=>{
-        const q=Math.min(r,w/2,h/2);
-        ctx.beginPath();ctx.moveTo(x+q,y);ctx.lineTo(x+w-q,y);ctx.quadraticCurveTo(x+w,y,x+w,y+q);
-        ctx.lineTo(x+w,y+h-q);ctx.quadraticCurveTo(x+w,y+h,x+w-q,y+h);ctx.lineTo(x+q,y+h);
-        ctx.quadraticCurveTo(x,y+h,x,y+h-q);ctx.lineTo(x,y+q);ctx.quadraticCurveTo(x,y,x+q,y);ctx.closePath();
+      const brandCanvas = cvs(256, 256), g = brandCanvas.getContext('2d');
+      const brandStyles = {
+        'Nestlé':['#123c78','#ffffff'], 'Yoki':['#f2bd24','#243044'], 'Heinz':['#c91e32','#ffffff'],
+        'Knorr':['#176b3a','#ffffff'], '3 Corações':['#e5d9c5','#6c3025'],
+        'Coca-Cola':['#d71920','#ffffff'], 'Fanta':['#f07820','#ffffff'], 'Sprite':['#168b48','#ffffff'],
+        'Guaraná Antarctica':['#176b43','#ffffff'], 'Del Valle':['#e6a52b','#ffffff'],
+        'OMO':['#174f9b','#ffffff'], 'Ypê':['#f0cf22','#174f55'], 'Veja':['#e8e8e8','#d42c2c'],
+        'Ariel':['#075e9b','#ffffff'], 'Downy':['#713d91','#ffffff'],
+        'Danone':['#1769aa','#ffffff'], 'Itambé':['#164a91','#ffffff'], 'Président':['#c6a35a','#292929'],
+        'Qualy':['#e8b9c8','#742c4c'], 'Barilla':['#ed1c24','#ffffff'], 'Renata':['#f2c53d','#174c8c'],
+        'Adria':['#d9e8ef','#174b79'], 'Vitarella':['#f4c83e','#173f70'],
+        'Sadia':['#d71f36','#ffffff'], 'Seara':['#c92732','#ffffff'], 'Perdigão':['#d92c38','#ffffff'],
+        'McCain':['#d7a52b','#1c2e4b'], 'Nivea':['#073b83','#ffffff'], 'Dove':['#e9e4d8','#8d7549'],
+        'Rexona':['#0879a8','#ffffff'], 'Colgate':['#df2534','#ffffff'], 'Oral-B':['#164c9c','#ffffff']
       };
-      const brandStyles={
-        'Nestlé':['#07549a','#ffffff','#e7c64b'],'Yoki':['#f4c52f','#172c4c','#d94332'],'Heinz':['#c82032','#ffffff','#f4d44c'],
-        'Knorr':['#176b3a','#ffffff','#e7c84b'],'3 Corações':['#e8ddc8','#663126','#a72d36'],
-        'Coca-Cola':['#d71920','#ffffff','#f6e8d5'],'Fanta':['#f07820','#ffffff','#ffda42'],'Sprite':['#168b48','#ffffff','#e5e83e'],
-        'Guaraná Antarctica':['#176b43','#ffffff','#e8d24b'],'Del Valle':['#e6a52b','#ffffff','#a83228'],
-        'OMO':['#174f9b','#ffffff','#e94b43'],'Ypê':['#f0cf22','#174f55','#ffffff'],'Veja':['#f2f0e8','#d42c2c','#2c76a8'],
-        'Ariel':['#075e9b','#ffffff','#e4d84b'],'Downy':['#713d91','#ffffff','#e5b9d1'],
-        'Danone':['#1769aa','#ffffff','#e7d9ad'],'Itambé':['#164a91','#ffffff','#e8e3d6'],'Président':['#c6a35a','#292929','#f5eee0'],
-        'Qualy':['#e8b9c8','#742c4c','#fff0d8'],'Barilla':['#ed1c24','#ffffff','#f1d36b'],'Renata':['#f2c53d','#174c8c','#ffffff'],
-        'Adria':['#d9e8ef','#174b79','#d94b37'],'Vitarella':['#f4c83e','#173f70','#ffffff'],
-        'Sadia':['#d71f36','#ffffff','#f2d46a'],'Seara':['#c92732','#ffffff','#f2d46a'],'Perdigão':['#d92c38','#ffffff','#f4d56b'],
-        'McCain':['#d7a52b','#1c2e4b','#fff2d0'],'Nivea':['#073b83','#ffffff','#d8e5ef'],'Dove':['#e9e4d8','#8d7549','#ffffff'],
-        'Rexona':['#0879a8','#ffffff','#d7e84b'],'Colgate':['#df2534','#ffffff','#1f5c9b'],'Oral-B':['#164c9c','#ffffff','#e5eaf4']
-      };
-      const style=brandStyles[brand]||['#344b60','#ffffff','#e8c65b'];
-      const grad=g.createLinearGradient(0,0,512,512);grad.addColorStop(0,style[0]);grad.addColorStop(.62,style[0]);grad.addColorStop(1,'#17232d');
-      g.fillStyle=grad;g.fillRect(0,0,512,512);
-      g.fillStyle=style[2];g.beginPath();g.moveTo(0,0);g.lineTo(512,0);g.lineTo(512,82);g.quadraticCurveTo(230,150,0,105);g.closePath();g.fill();
-      g.fillStyle='rgba(255,255,255,.13)';g.beginPath();g.ellipse(425,375,145,190,-.35,0,Math.PI*2);g.fill();
-      g.fillStyle=style[1];g.textAlign='center';g.textBaseline='middle';g.font=brand.length>12?'900 48px Arial':'900 66px Arial';g.fillText(brand.toUpperCase(),256,112,470);
-      g.fillStyle='rgba(255,255,255,.96)';roundedRect(g,24,178,464,224,18);g.fill();
-      g.fillStyle=style[0];g.font='900 38px Arial';g.fillText((items[0].productName||'PRODUTO').toUpperCase(),256,230,420);
-      const product=(items[0].productName||'').toUpperCase();
-      const food=/BISCOITO|FEIJÃO|MILHO|MOLHO|QUEIJO|MANTEIGA|IOGURTE|ESPAGUETE|MACARRÃO|LASANHA|BATATA|PIZZA|HAMBÚRGUER|LEITE/.test(product);
-      const beverage=/REFRIGERANTE|SUCO/.test(product),clean=/DETERGENTE|LIMPADOR|AMACIANTE/.test(product),personal=/SHAMPOO|CREME DENTAL|SABONETE|PAPEL/.test(product);
-      g.fillStyle=style[2];
-      if(beverage){roundedRect(g,220,264,72,112,25);g.fill();g.fillRect(238,246,36,28);g.fillRect(234,235,44,14);}
-      else if(clean){roundedRect(g,200,268,112,112,18);g.fill();g.clearRect(258,280,30,42);g.fillRect(244,250,54,18);}
-      else if(personal){roundedRect(g,210,260,92,120,26);g.fill();g.fillStyle=style[1];g.fillRect(230,248,52,24);}
-      else if(food){g.beginPath();g.ellipse(256,322,110,52,0,0,Math.PI*2);g.fill();g.fillStyle=style[1];g.beginPath();g.ellipse(256,314,82,30,0,0,Math.PI*2);g.fill();}
-      else{g.beginPath();g.arc(256,320,70,0,Math.PI*2);g.fill();}
-      g.fillStyle='#20252b';g.font='bold 18px Arial';g.fillText('LINHA SELECIONADA',256,426);
-      g.fillStyle=style[2];g.fillRect(24,452,464,8);g.fillStyle='rgba(255,255,255,.92)';
-      g.font='bold 17px Arial';g.textAlign='left';g.fillText('QUALIDADE • MERCADO CENTRAL',30,484);
-      g.textAlign='right';g.fillText('PESO LÍQ. 350 g',482,484);
+      const style = brandStyles[brand] || ['#344b60','#ffffff'];
+      g.fillStyle = style[0]; g.fillRect(0, 0, 256, 256);
+      g.fillStyle=style[1];g.beginPath();g.moveTo(0,0);g.lineTo(256,0);g.lineTo(256,62);g.lineTo(0,104);g.closePath();g.fill();
+      g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.arc(220,210,95,0,Math.PI*2);g.fill();
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 256, 34);
+      g.fillStyle = style[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = brand.length > 12 ? 'bold 29px Arial' : 'bold 40px Arial';
+      g.fillText(brand.toUpperCase(), 128, 94, 232);
+      g.fillStyle = 'rgba(255,255,255,.96)'; g.fillRect(12, 132, 232, 94);
+      g.fillStyle = '#20252b'; g.font = 'bold 21px Arial';
+      const sample = items[0].productName || 'PRODUTO';
+      g.fillText(sample.toUpperCase(), 128, 168, 218);
+      g.font = 'bold 13px Arial'; g.fillText('MERCADO CENTRAL • LINHA SELECIONADA', 128, 193, 220);
+      g.fillStyle='#fff';g.fillRect(164,207,76,43);g.fillStyle='#171717';
+      for(let bx=170;bx<234;bx+=5)g.fillRect(bx,212,1+(bx%4),28);
+      g.font='9px Arial';g.fillText('789'+String(items[0].id).padStart(9,'0'),202,245,72);
       const brandMap = tex(brandCanvas, 1, 1, 2);
       const labelMat = new THREE.MeshStandardMaterial({
-        map: brandMap, roughness: 0.88, metalness: 0,
-        polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide
+        map: brandMap, roughness: 0.72, metalness: 0,
+        polygonOffset: true, polygonOffsetFactor: -1
       });
       const labels = new THREE.InstancedMesh(panelGeo, labelMat, items.length);
       items.forEach((it, i) => {
