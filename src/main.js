@@ -198,10 +198,12 @@ document.getElementById('sClose').addEventListener('click', () => {
 });
 
 let hadLock = false;
+let skipUnlockPause = false;
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   if (locked) hadLock = true;
-  else if (hadLock && mode === 'play' && !noteOpen) pause();
+  else if (skipUnlockPause) skipUnlockPause = false;
+  else if (hadLock && mode === 'play' && !noteOpen && !cctvView) pause();
 });
 
 // olhar com o mouse: capturado pelo pointer lock ou arrastando
@@ -241,7 +243,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }
   if (e.code === 'Escape') {
-    if (cctvView) cctvView = null;
+    if (cctvView) { cctvView = null; skipUnlockPause = true; }
     else if (noteOpen) closeNote();
     else if (mode === 'play') pause();
   }
