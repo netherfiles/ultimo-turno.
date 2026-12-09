@@ -152,24 +152,88 @@ class Products {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(item);
     }
-    const material = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
     const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion();
     const pos = new THREE.Vector3(), scale = new THREE.Vector3(), color = new THREE.Color();
+    const brandStyles = {
+      'Nestlé':['#123c78','#ffffff'], 'Yoki':['#f2bd24','#243044'], 'Heinz':['#c91e32','#ffffff'],
+      'Knorr':['#176b3a','#ffffff'], '3 Corações':['#e5d9c5','#6c3025'],
+      'Coca-Cola':['#d71920','#ffffff'], 'Fanta':['#f07820','#ffffff'], 'Sprite':['#168b48','#ffffff'],
+      'Guaraná Antarctica':['#176b43','#ffffff'], 'Del Valle':['#e6a52b','#ffffff'],
+      'OMO':['#174f9b','#ffffff'], 'Ypê':['#f0cf22','#174f55'], 'Veja':['#e8e8e8','#d42c2c'],
+      'Ariel':['#075e9b','#ffffff'], 'Downy':['#713d91','#ffffff'],
+      'Danone':['#1769aa','#ffffff'], 'Itambé':['#164a91','#ffffff'], 'Président':['#c6a35a','#292929'],
+      'Qualy':['#e8b9c8','#742c4c'], 'Barilla':['#ed1c24','#ffffff'], 'Renata':['#f2c53d','#174c8c'],
+      'Adria':['#d9e8ef','#174b79'], 'Vitarella':['#f4c83e','#173f70'],
+      'Sadia':['#d71f36','#ffffff'], 'Seara':['#c92732','#ffffff'], 'Perdigão':['#d92c38','#ffffff'],
+      'McCain':['#d7a52b','#1c2e4b'], 'Nivea':['#073b83','#ffffff'], 'Dove':['#e9e4d8','#8d7549'],
+      'Rexona':['#0879a8','#ffffff'], 'Colgate':['#df2534','#ffffff'], 'Oral-B':['#164c9c','#ffffff']
+    };
+    function packageArtwork(item) {
+      const c = cvs(512, 512), g = c.getContext('2d');
+      const style = brandStyles[item.brand] || ['#344b60','#ffffff'];
+      const base = style[0], ink = style[1];
+      const type = item.type;
+      const gradient = g.createLinearGradient(0,0,512,512);
+      gradient.addColorStop(0,base); gradient.addColorStop(1,'#111b27');
+      g.fillStyle=gradient; g.fillRect(0,0,512,512);
+      // Impressão contínua: faixas, selos e ilustração fazem parte da textura UV.
+      g.fillStyle='rgba(255,255,255,.13)'; g.fillRect(0,0,512,42);
+      g.fillStyle='rgba(0,0,0,.16)'; g.fillRect(0,438,512,74);
+      g.fillStyle='#f4c542'; g.beginPath(); g.moveTo(0,58); g.lineTo(512,0); g.lineTo(512,82); g.lineTo(0,140); g.closePath(); g.fill();
+      g.fillStyle=ink; g.textAlign='center'; g.textBaseline='middle';
+      g.font=item.brand.length>12?'bold 43px Arial':'bold 54px Arial';
+      g.fillText(String(item.brand).toUpperCase(),256,91,470);
+      g.fillStyle='rgba(255,255,255,.94)';
+      g.beginPath(); g.roundRect(32,164,448,196,22); g.fill();
+      g.fillStyle=base; g.textAlign='center'; g.font='bold 37px Arial';
+      const words=String(item.productName||'PRODUTO').toUpperCase().split(' ');
+      let lines=[], line='';
+      for(const word of words){const test=line?line+' '+word:word;if(test.length>22&&line){lines.push(line);line=word;}else line=test;}
+      if(line)lines.push(line);
+      lines.slice(0,2).forEach((v,i)=>g.fillText(v,256,207+i*45,410));
+      // Ilustração vetorial simples específica da família, impressa no próprio pacote.
+      const cx=256, cy=306;
+      g.save(); g.translate(cx,cy);
+      const artColor = type==='cleaning'||type==='detergent'||type==='spray' ? '#4fc3d2' :
+        type==='dairy'||type==='milk'||type==='yogurt'||type==='cheese' ? '#f0c96a' :
+        type==='can'||type==='bottle' ? '#f3d65c' : '#d96b43';
+      g.fillStyle=artColor; g.strokeStyle='rgba(20,30,40,.24)'; g.lineWidth=5;
+      if(['can','jar','yogurt'].includes(type)){g.beginPath();g.ellipse(0,0,54,28,0,0,Math.PI*2);g.fill();g.stroke();}
+      else if(['bottle','milk','detergent','spray'].includes(type)){g.beginPath();g.moveTo(-34,35);g.lineTo(-38,-12);g.quadraticCurveTo(-38,-32,-18,-34);g.lineTo(-12,-58);g.lineTo(12,-58);g.lineTo(18,-34);g.quadraticCurveTo(38,-32,38,-12);g.lineTo(34,35);g.closePath();g.fill();g.stroke();}
+      else {g.beginPath();g.roundRect(-58,-34,116,68,12);g.fill();g.stroke();}
+      g.restore();
+      g.fillStyle='#fff'; g.font='bold 19px Arial'; g.textAlign='center';
+      g.fillText(type==='cleaning'||type==='detergent'?'LIMPEZA PROFUNDA':
+        type==='dairy'||type==='milk'||type==='yogurt'?'FRESCO E CREMOSO':
+        type==='can'||type==='bottle'?'SABOR ORIGINAL':'QUALIDADE SELECIONADA',256,391);
+      g.fillStyle='rgba(255,255,255,.88)'; g.fillRect(28,454,456,3);
+      g.fillStyle='#fff'; g.font='15px Arial'; g.textAlign='left';
+      g.fillText('INFORMAÇÃO NUTRICIONAL  •  CONTEÚDO',34,482);
+      g.textAlign='right'; g.fillText('789'+String(item.id).padStart(9,'0'),478,482);
+      const map=tex(c,1,1,4); map.colorSpace=THREE.SRGBColorSpace;
+      return map;
+    }
     for (const [key, items] of groups) {
       const type=items[0].type;
-      const mesh = new THREE.InstancedMesh(geometries[type], material.clone(), items.length);
+      const item=items[0];
+      const map=packageArtwork(item);
+      const isMetal=['can'].includes(type);
+      const isPlastic=['bottle','detergent','spray','jar','yogurt','tube'].includes(type);
+      const mat=new THREE.MeshStandardMaterial({
+        map, color:0xffffff,
+        roughness:isMetal?0.28:(isPlastic?0.34:0.72),
+        metalness:isMetal?0.62:0.0
+      });
+      const mesh = new THREE.InstancedMesh(geometries[type], mat, items.length);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       items.forEach((it, i) => {
         pos.set(it.x, it.y, it.z);
         quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.rotY);
-        // Cylinders, bottles and bread use their native unit-height silhouettes.
         scale.set(it.w, it.h, it.d);
         matrix.compose(pos, quat, scale);
         mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, color.setHex(it.color));
       });
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.frustumCulled = false;
       mesh.userData.interact={id:'productBatch:'+items[0].id,label:'Pegar '+items[0].brand+' · '+items[0].productName};
       mesh.userData.productItems=items;
@@ -204,102 +268,6 @@ class Products {
         matrix.compose(pos,quat,scale); lids.setMatrixAt(i,matrix);
       });
       lids.instanceMatrix.needsUpdate = true; lids.frustumCulled = false; scene.add(lids);
-    }
-    // Rótulos de marcas: uma textura por marca e um único lote instanciado por marca.
-    // Os painéis ficam voltados para os dois lados da gôndola, sem criar um draw call por produto.
-    const brandGroups = new Map();
-    for (const item of this.items) {
-      const brand = item.brand || 'Nestlé';
-      const key=[brand,item.productName,item.type].join('|');
-      if (!brandGroups.has(key)) brandGroups.set(key, []);
-      brandGroups.get(key).push(item);
-    }
-    const panelGeo = new THREE.PlaneGeometry(1, 1);
-    for (const [brandKey, items] of brandGroups) {
-      const brand=items[0].brand;
-      const brandCanvas = cvs(256, 256), g = brandCanvas.getContext('2d');
-      const brandStyles = {
-        'Nestlé':['#123c78','#ffffff'], 'Yoki':['#f2bd24','#243044'], 'Heinz':['#c91e32','#ffffff'],
-        'Knorr':['#176b3a','#ffffff'], '3 Corações':['#e5d9c5','#6c3025'],
-        'Coca-Cola':['#d71920','#ffffff'], 'Fanta':['#f07820','#ffffff'], 'Sprite':['#168b48','#ffffff'],
-        'Guaraná Antarctica':['#176b43','#ffffff'], 'Del Valle':['#e6a52b','#ffffff'],
-        'OMO':['#174f9b','#ffffff'], 'Ypê':['#f0cf22','#174f55'], 'Veja':['#e8e8e8','#d42c2c'],
-        'Ariel':['#075e9b','#ffffff'], 'Downy':['#713d91','#ffffff'],
-        'Danone':['#1769aa','#ffffff'], 'Itambé':['#164a91','#ffffff'], 'Président':['#c6a35a','#292929'],
-        'Qualy':['#e8b9c8','#742c4c'], 'Barilla':['#ed1c24','#ffffff'], 'Renata':['#f2c53d','#174c8c'],
-        'Adria':['#d9e8ef','#174b79'], 'Vitarella':['#f4c83e','#173f70'],
-        'Sadia':['#d71f36','#ffffff'], 'Seara':['#c92732','#ffffff'], 'Perdigão':['#d92c38','#ffffff'],
-        'McCain':['#d7a52b','#1c2e4b'], 'Nivea':['#073b83','#ffffff'], 'Dove':['#e9e4d8','#8d7549'],
-        'Rexona':['#0879a8','#ffffff'], 'Colgate':['#df2534','#ffffff'], 'Oral-B':['#164c9c','#ffffff']
-      };
-      const style = brandStyles[brand] || ['#344b60','#ffffff'];
-      const accent = ['#f5c542','#e7ecef','#e56c43','#77b7a4'][items[0].id % 4];
-      const gradient = g.createLinearGradient(0,0,256,256);
-      gradient.addColorStop(0,style[0]); gradient.addColorStop(1,'#17212b');
-      g.fillStyle=gradient; g.fillRect(0,0,256,256);
-      g.fillStyle=accent; g.beginPath(); g.moveTo(0,0); g.lineTo(256,0); g.lineTo(256,42); g.lineTo(0,94); g.closePath(); g.fill();
-      g.fillStyle='rgba(255,255,255,.12)'; g.beginPath(); g.moveTo(0,160); g.lineTo(256,95); g.lineTo(256,256); g.lineTo(0,256); g.closePath(); g.fill();
-      g.fillStyle='rgba(0,0,0,.2)'; g.fillRect(0,0,256,18);
-      g.fillStyle=style[1]; g.textAlign='center'; g.textBaseline='middle';
-      g.font=brand.length>12?'bold 27px Arial':'bold 35px Arial';
-      g.fillText(brand.toUpperCase(),128,62,232);
-      g.fillStyle='#fff'; g.fillRect(13,112,230,104);
-      g.fillStyle=style[0]; g.fillRect(13,112,8,104);
-      g.fillStyle='#6b7075'; g.font='bold 10px Arial'; g.textAlign='left';
-      g.fillText('LINHA MERCADO CENTRAL',31,130);
-      const sample=items[0].productName||'PRODUTO';
-      g.fillStyle='#18212a'; g.font='bold 20px Arial'; g.textAlign='left';
-      const words=sample.toUpperCase().split(' ');
-      let line='', lines=[], max=23;
-      for(const word of words){const test=line?line+' '+word:word;if(test.length>max&&line){lines.push(line);line=word;}else line=test;}
-      if(line)lines.push(line);
-      lines.slice(0,2).forEach((v,i)=>g.fillText(v,31,158+i*23,194));
-      g.fillStyle=accent; g.fillRect(31,194,108,5);
-      g.fillStyle='#fff'; g.font='bold 9px Arial'; g.fillText('QUALIDADE • SABOR • CONFIANÇA',31,207);
-      g.fillStyle='#fff'; g.fillRect(178,222,65,27); g.fillStyle='#171717';
-      for(let bx=183;bx<238;bx+=4)g.fillRect(bx,225,1+(bx%3),19);
-      g.fillStyle='#fff'; g.font='9px Arial'; g.textAlign='right';
-      g.fillText('789'+String(items[0].id).padStart(9,'0'),243,258);
-      const brandMap = tex(brandCanvas, 1, 1, 2);
-      const labelMat = new THREE.MeshStandardMaterial({
-        map: brandMap, roughness: 0.72, metalness: 0,
-        polygonOffset: true, polygonOffsetFactor: -1
-      });
-      const labels = new THREE.InstancedMesh(panelGeo, labelMat, items.length);
-      items.forEach((it, i) => {
-        // A frente das geometrias de embalagem está no eixo Z local.
-        // Posiciona o rótulo sobre essa face e gira junto com o produto.
-        const side = it.faceSide || 1;
-        const offset = side * (it.d * 0.5 + 0.003);
-        const sin = Math.sin(it.rotY || 0), cos = Math.cos(it.rotY || 0);
-        pos.set(it.x + sin * offset, it.y, it.z + cos * offset);
-        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (it.rotY || 0) + (side < 0 ? Math.PI : 0));
-        scale.set(Math.max(0.12, it.w * 0.84), Math.max(0.10, it.h * 0.76), 1);
-        matrix.compose(pos, quat, scale);
-        labels.setMatrixAt(i, matrix);
-      });
-      labels.instanceMatrix.needsUpdate = true;
-      labels.frustumCulled = false;
-      items.forEach(it=>{it.labelMesh=labels;});
-      scene.add(labels);
-    }
-    // Extra plain label overlays removed: each package now has a complete designed front panel.
-    const cartons = [];
-    if (cartons.length) {
-      const labelGeo = new THREE.BoxGeometry(0.012, 1, 0.72);
-      const labelMat = new THREE.MeshStandardMaterial({ color: 0xf4e8c9, roughness: 0.8 });
-      const labels = new THREE.InstancedMesh(labelGeo, labelMat, cartons.length);
-      cartons.forEach((it, i) => {
-        const side = it.x < 0 ? 1 : -1;
-        pos.set(it.x + side * (it.w * 0.507), it.y, it.z);
-        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * Math.PI / 2);
-        scale.set(1, Math.min(0.72, 0.2 / it.h), Math.min(1, 0.18 / it.d));
-        matrix.compose(pos, quat, scale);
-        labels.setMatrixAt(i, matrix);
-      });
-      labels.instanceMatrix.needsUpdate = true;
-      labels.frustumCulled = false;
-      scene.add(labels);
     }
   }
 }
