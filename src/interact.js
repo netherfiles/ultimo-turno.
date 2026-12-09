@@ -21,7 +21,25 @@ export class Interaction {
     this.camera.updateMatrixWorld();
     this.ray.setFromCamera(this.center, this.camera);
     const hits = this.ray.intersectObjects(this.world.interactables, false);
-    const hit = hits.find(h => h.distance < this.ray.far);
+    let hit = hits.find(h => h.distance < this.ray.far);
+    // O carrinho também pode ser selecionado por proximidade: no celular,
+    // não obrigamos o jogador a alinhar perfeitamente a mira com o cesto.
+    if (!hit) {
+      let nearest = null;
+      let nearestDistance = 2.25;
+      for (const obj of this.world.interactables) {
+        const data = obj.userData && obj.userData.interact;
+        if (!data || !data.id || !data.id.startsWith('cart:')) continue;
+        const point = new THREE.Vector3();
+        obj.getWorldPosition(point);
+        const distance = point.distanceTo(this.camera.position);
+        if (distance < nearestDistance) {
+          nearest = obj;
+          nearestDistance = distance;
+        }
+      }
+      if (nearest) hit = { object: nearest, instanceId: null };
+    }
     this._setHover(hit ? hit.object : null, hit ? hit.instanceId : null);
   }
 
