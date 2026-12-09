@@ -161,6 +161,13 @@ class Products {
     for (const [brandKey, items] of brandGroups) {
       const brand=items[0].brand;
       const brandCanvas=cvs(512,512),g=brandCanvas.getContext('2d');
+      // Path helper: avoids CanvasRenderingContext2D.roundRect, which is absent in some embedded Android browsers.
+      const roundedRect=(ctx,x,y,w,h,r)=>{
+        const q=Math.min(r,w/2,h/2);
+        ctx.beginPath();ctx.moveTo(x+q,y);ctx.lineTo(x+w-q,y);ctx.quadraticCurveTo(x+w,y,x+w,y+q);
+        ctx.lineTo(x+w,y+h-q);ctx.quadraticCurveTo(x+w,y+h,x+w-q,y+h);ctx.lineTo(x+q,y+h);
+        ctx.quadraticCurveTo(x,y+h,x,y+h-q);ctx.lineTo(x,y+q);ctx.quadraticCurveTo(x,y,x+q,y);ctx.closePath();
+      };
       const brandStyles={
         'Nestlé':['#07549a','#ffffff','#e7c64b'],'Yoki':['#f4c52f','#172c4c','#d94332'],'Heinz':['#c82032','#ffffff','#f4d44c'],
         'Knorr':['#176b3a','#ffffff','#e7c84b'],'3 Corações':['#e8ddc8','#663126','#a72d36'],
@@ -181,15 +188,15 @@ class Products {
       g.fillStyle=style[2];g.beginPath();g.moveTo(0,0);g.lineTo(512,0);g.lineTo(512,82);g.quadraticCurveTo(230,150,0,105);g.closePath();g.fill();
       g.fillStyle='rgba(255,255,255,.13)';g.beginPath();g.ellipse(425,375,145,190,-.35,0,Math.PI*2);g.fill();
       g.fillStyle=style[1];g.textAlign='center';g.textBaseline='middle';g.font=brand.length>12?'900 48px Arial':'900 66px Arial';g.fillText(brand.toUpperCase(),256,112,470);
-      g.fillStyle='rgba(255,255,255,.96)';g.beginPath();g.roundRect(24,178,464,224,18);g.fill();
+      g.fillStyle='rgba(255,255,255,.96)';roundedRect(g,24,178,464,224,18);g.fill();
       g.fillStyle=style[0];g.font='900 38px Arial';g.fillText((items[0].productName||'PRODUTO').toUpperCase(),256,230,420);
       const product=(items[0].productName||'').toUpperCase();
       const food=/BISCOITO|FEIJÃO|MILHO|MOLHO|QUEIJO|MANTEIGA|IOGURTE|ESPAGUETE|MACARRÃO|LASANHA|BATATA|PIZZA|HAMBÚRGUER|LEITE/.test(product);
       const beverage=/REFRIGERANTE|SUCO/.test(product),clean=/DETERGENTE|LIMPADOR|AMACIANTE/.test(product),personal=/SHAMPOO|CREME DENTAL|SABONETE|PAPEL/.test(product);
       g.fillStyle=style[2];
-      if(beverage){g.beginPath();g.roundRect(220,264,72,112,25);g.fill();g.fillRect(238,246,36,28);g.fillRect(234,235,44,14);}
-      else if(clean){g.beginPath();g.roundRect(200,268,112,112,18);g.fill();g.clearRect(258,280,30,42);g.fillRect(244,250,54,18);}
-      else if(personal){g.beginPath();g.roundRect(210,260,92,120,26);g.fill();g.fillStyle=style[1];g.fillRect(230,248,52,24);}
+      if(beverage){roundedRect(g,220,264,72,112,25);g.fill();g.fillRect(238,246,36,28);g.fillRect(234,235,44,14);}
+      else if(clean){roundedRect(g,200,268,112,112,18);g.fill();g.clearRect(258,280,30,42);g.fillRect(244,250,54,18);}
+      else if(personal){roundedRect(g,210,260,92,120,26);g.fill();g.fillStyle=style[1];g.fillRect(230,248,52,24);}
       else if(food){g.beginPath();g.ellipse(256,322,110,52,0,0,Math.PI*2);g.fill();g.fillStyle=style[1];g.beginPath();g.ellipse(256,314,82,30,0,0,Math.PI*2);g.fill();}
       else{g.beginPath();g.arc(256,320,70,0,Math.PI*2);g.fill();}
       g.fillStyle='#20252b';g.font='bold 18px Arial';g.fillText('LINHA SELECIONADA',256,426);
