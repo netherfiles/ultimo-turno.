@@ -995,7 +995,7 @@ export function buildWorld(scene, o) {
     const record={group:g,collider,interactable};
     carts.push(record);
     if(interactable){
-      const hit=new THREE.Mesh(new THREE.BoxGeometry(.68,.52,1.02),new THREE.MeshBasicMaterial({visible:false}));
+      const hit=new THREE.Mesh(new THREE.BoxGeometry(.68,.52,1.02),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
       hit.position.set(0,.83,0); g.add(hit);
       hit.userData.interact={id:'cart:'+ (carts.length-1),label:'Empurrar carrinho'};
       interactables.push(hit);
