@@ -1,0 +1,465 @@
+// Último Turno — ponto de entrada (Fase 1).
+import * as THREE from 'three';
+import { buildWorld } from './world.js';
+import { Player } from './player.js';
+import { Interaction } from './interact.js';
+import { HUD } from './hud.js';
+import { AudioEngine } from './audio.js';
+import { settings, loadSettings, saveSettings, quality } from './settings.js';
+import { TouchControls, isTouchDevice } from './touch.js';
+import { Funcionario } from './monster.js';
+
+loadSettings();
+
+// No celular, começa na qualidade baixa para manter o jogo fluido.
+const touchDevice = isTouchDevice();
+if (touchDevice && !localStorage.getItem('ultimo-turno:settings:v1')) {
+  settings.quality = 'baixo';
+  settings.fov = 82;
+}
+
+// ------------------------------------------------------------ render
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !touchDevice, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality().dpr));
+renderer.shadowMap.enabled = quality().shadows;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04060a);
+scene.fog = new THREE.FogExp2(0x05080c, 0.022);
+
+const camera = new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 160);
+
+const hemi = new THREE.HemisphereLight(0x2a3a4a, 0x090a08, 0.5);
+scene.add(hemi);
+const moon = new THREE.DirectionalLight(0x8fa8c8, 0.35);
+moon.position.set(-18, 26, 22);
+scene.add(moon);
+
+const world = buildWorld(scene, { quality: quality() });
+const audio = new AudioEngine(settings);
+const hud = new HUD();
+const player = new Player(camera, world, settings, audio);
+scene.add(player.flash);
+scene.add(player.flashTarget);
+camera.rotation.order = 'YXZ';
+
+const monster = new Funcionario(scene, world, audio);
+monster.onCatch = () => endGame();
+
+const interaction = new Interaction(camera, world);
+interaction.onHover = (label) => hud.prompt(label, touchDevice ? 'TOQUE' : 'E');
+camera.position.set(player.pos.x, player.eye, player.pos.z);
+camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+// ------------------------------------------------------------ estado
+let mode = 'menu';            // menu | play | paused | note
+let started = false;
+let noteOpen = false;
+const clock = new THREE.Clock();
+
+const TASKS = [
+  { id: 'cracha', text: 'Pegue seu crachá no vestiário, no fundo da loja.' },
+  { id: 'ponto', text: 'Bata o ponto na Administração.' },
+  { id: 'caixa3', text: 'Abra o caixa 3 e confira o turno.' },
+  { id: 'relatorio', text: 'Leia o relatório deixado no corredor 2.' }
+];
+const END_TEXT = 'Fase 1 concluída. O turno começou — mas a loja não quer que você saia.';
+let step = 0;
+const done = Object.create(null);
+
+// O objetivo mostra sempre a primeira tarefa ainda pendente, mesmo que
+// o jogador resolva outra antes. Assim a ordem nunca fica confusa.
+function refreshObjective() {
+  const next = TASKS.findIndex(t => !done[t.id]);
+  step = next === -1 ? TASKS.length : next;
+  hud.setObjective(next === -1 ? END_TEXT : TASKS[next].text);
+  return next;
+}
+
+function advance(id) {
+  if (done[id]) return;
+  done[id] = true;
+  audio.ui('ok');
+  if (refreshObjective() === -1) hud.toast('Fim da Fase 1. Obrigado por jogar o protótipo.', 5);
+}
+
+// ------------------------------------------------------------ fluxo
+function lockPointer() {
+  if (touchDevice || !canvas.requestPointerLock) return;
+  try {
+    const p = canvas.requestPointerLock();
+    if (p && p.catch) p.catch(() => {
+      hud.toast('Sem captura do mouse. Arraste com o botão esquerdo para olhar.', 5);
+    });
+  } catch (e) {
+    hud.toast('Sem captura do mouse. Arraste com o botão esquerdo para olhar.', 5);
+  }
+}
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  if (!el.requestFullscreen) return;
+  el.requestFullscreen().then(() => {
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  }).catch(() => {});
+}
+
+function startGame() {
+  document.getElementById('menu').classList.add('hide');
+  refreshObjective();
+  hud.show(true);
+  mode = 'play';
+  started = true;
+  audio.init();
+  audio.applyVolumes();
+  if (touchDevice) {
+    touch.enable(true);
+    enterFullscreen();
+    hud.toast('Direcional à esquerda para andar. Arraste a tela para olhar.', 6);
+  } else {
+    lockPointer();
+    hud.toast('Mercado Central · 23:52 · Turno da madrugada', 4.5);
+  }
+}
+
+function pause() {
+  if (mode !== 'play') return;
+  mode = 'paused';
+  document.getElementById('paused').classList.add('on');
+}
+
+function resume() {
+  if (mode !== 'paused') return;
+  document.getElementById('paused').classList.remove('on');
+  mode = 'play';
+  lockPointer();
+}
+
+document.getElementById('bPlay').addEventListener('click', startGame);
+document.getElementById('bMulti').addEventListener('click', () => {
+  hud.toast('Multiplayer chega na Fase 4. O servidor ainda não está publicado.', 4);
+});
+document.getElementById('bSet').addEventListener('click', () => {
+  document.getElementById('settings').classList.add('on');
+});
+document.getElementById('pResume').addEventListener('click', resume);
+
+document.getElementById('bCred').addEventListener('click', () => {
+  document.getElementById('credit').classList.add('on');
+});
+document.getElementById('cClose').addEventListener('click', () => {
+  document.getElementById('credit').classList.remove('on');
+});
+document.getElementById('sClose').addEventListener('click', () => {
+  document.getElementById('settings').classList.remove('on');
+  saveSettings();
+});
+
+let hadLock = false;
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  if (locked) hadLock = true;
+  else if (hadLock && mode === 'play' && !noteOpen) pause();
+});
+
+// olhar com o mouse: capturado pelo pointer lock ou arrastando
+let dragging = false;
+canvas.addEventListener('mousedown', () => {
+  if (mode === 'play' && document.pointerLockElement !== canvas) dragging = true;
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+
+document.addEventListener('mousemove', (e) => {
+  if (mode !== 'play') return;
+  if (document.pointerLockElement !== canvas && !dragging) return;
+  player.onMouse(e.movementX || 0, e.movementY || 0);
+});
+
+function doInteract() {
+  if (noteOpen) { closeNote(); return; }
+  if (mode !== 'play') return;
+  if (player.hidden) { leaveHide(); return; }
+  const obj = interaction.hovered;
+  const it = obj && obj.userData.interact;
+  const id = interaction.act();
+  if (id) handleAction(id, it);
+  else hud.toast('Nada ao alcance. Chegue mais perto.', 1.6);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyE' && mode === 'play' && !noteOpen) {
+    doInteract();
+  } else if (e.code === 'KeyE' && noteOpen) {
+    closeNote();
+  }
+  if (e.code === 'Escape') {
+    if (noteOpen) closeNote();
+    else if (mode === 'play') pause();
+  }
+});
+
+// controles de toque do celular
+const touch = new TouchControls({
+  onLook: (dx, dy) => player.onMouse(dx * 1.7, dy * 1.7),
+  onInteract: () => doInteract(),
+  onToggleFlash: () => {
+    player.toggleFlash();
+    hud.setFlash(player.flashOn);
+    touch.flashState(player.flashOn);
+  },
+  onCrouch: () => {
+    player.toggleCrouch = !player.toggleCrouch;
+    touch.crouchState(player.toggleCrouch);
+  },
+  onPause: () => pause(),
+  onSprint: (v) => { player.touchSprint = v; }
+});
+player.touchMove = touch.move;
+if (touchDevice) {
+  const th = document.getElementById('touchHint');
+  if (th) th.style.display = 'block';
+}
+
+// ------------------------------------------------------------ ações
+function handleAction(id, it) {
+  if (id === 'hide') { enterHide(it); return; }
+  if (id.startsWith('door:')) {
+    const label = id.slice(5);
+    const d = world.doors.find(x => x.label === label);
+    if (d) {
+      d.open = !d.open;
+      d.panel.userData.doorOpen = d.open;
+      d.autoclose = d.open ? 7 : 0;
+      audio.door(d.open);
+      hud.prompt(null);
+    }
+    return;
+  }
+  if (id === 'cracha') {
+    const obj = world.interactables.find(o => o.userData.interact.id === 'cracha');
+    if (obj) obj.visible = false;
+    audio.paper();
+    hud.toast('Crachá do Mercado Central — "Bem-vindo ao turno da madrugada."', 4);
+    advance('cracha');
+    if (!monster.active) {
+      monster.activate();
+      audio.growl(0.5);
+      setTimeout(() => hud.toast('Alguma coisa arrastou os pés no fundo da loja.', 4.5), 2600);
+    }
+    return;
+  }
+  if (id === 'ponto') {
+    audio.ui('ok');
+    hud.toast('Ponto batido às 23:58.', 3);
+    advance('ponto');
+    return;
+  }
+  if (id === 'caixa3') {
+    audio.ui('no');
+    openNote('Caixa 3 — terminal',
+      'Sistema comercial · Mercado Central',
+      'TURNO 03 · OPERADOR NÃO IDENTIFICADO\n\n' +
+      '23:41 — venda #4482 — 3 itens — R$ 27,90\n' +
+      '23:44 — venda #4483 — 1 item — R$ 9,50\n' +
+      '23:47 — venda #4484 — 2 itens — R$ 41,20\n' +
+      '23:51 — venda #4485 — 1 item — R$ 0,00\n\n' +
+      'O último registro não tem operador, nem forma de pagamento.\n' +
+      'O comprador passou pelo caixa 3 às 23:51.');
+    advance('caixa3');
+    return;
+  }
+  if (id === 'relatorio') {
+    audio.paper();
+    openNote('Relatório de ocorrência',
+      'Folha manuscrita · corredor 2',
+      'TURNO 02 — 02:10\n\n' +
+      '"A câmera 7 mostrou alguém parado no fim do corredor por onze minutos.\n' +
+      'Fui até lá. O corredor estava vazio. A câmera continuou mostrando a pessoa.\n\n' +
+      'Quando voltei para a sala, o relógio de ponto marcava 04:00.\n' +
+      'Meu turno terminava às 06:00. Não vi mais ninguém.\n\n' +
+      'Se você está lendo isto, não confie no corredor 2 depois da meia-noite."\n\n' +
+      '— assinatura ilegível');
+    advance('relatorio');
+    return;
+  }
+  if (id === 'luz') {
+    const off = !world._lightsOff;
+    world._lightsOff = off;
+    world.setLightsOff(off);
+    audio.ui('no');
+    hud.toast(off ? 'Você desligou metade das luminárias.' : 'Luzes religadas.', 2.5);
+    return;
+  }
+}
+
+// ------------------------------------------------------------ esconderijo
+export function enterHide(it) {
+  const spot = (it && it.spot) ? it.spot : new THREE.Vector3(player.pos.x, 0, player.pos.z);
+  const yaw = (it && it.yaw != null) ? it.yaw : player.yaw;
+  player.hide(spot, yaw);
+  hud.prompt('Sair do armário', touchDevice ? 'TOQUE' : 'E');
+  hud.toast('Você fecha o armário e prende a respiração.', 3.4);
+  audio.ui('ok');
+}
+
+function leaveHide() {
+  player.unhide();
+  hud.prompt(null);
+  hud.toast('Você sai do armário.', 2);
+  audio.ui('no');
+}
+
+// ------------------------------------------------------------ fim de jogo
+function endGame() {
+  if (mode === 'caught') return;
+  mode = 'caught';
+  noteOpen = false;
+  hud.setDanger(1);
+  hud.setAlert(null);
+  hud.prompt(null);
+  audio.sting();
+  audio.setTension(0);
+  touch.enable(false);
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.getElementById('caught').classList.add('on');
+}
+
+function restart() {
+  document.getElementById('caught').classList.remove('on');
+  player.reset();
+  monster.reset();
+  hud.setDanger(0);
+  mode = 'play';
+  hud.toast('O turno recomeça. Ele também.', 4);
+  if (touchDevice) touch.enable(true); else lockPointer();
+}
+
+document.getElementById('cRetry').addEventListener('click', restart);
+document.getElementById('cMenu').addEventListener('click', () => {
+  document.getElementById('caught').classList.remove('on');
+  document.getElementById('menu').classList.remove('hide');
+  hud.show(false);
+  hud.setDanger(0);
+  player.reset();
+  monster.deactivate();
+  monster.reset();
+  mode = 'menu';
+  started = false;
+  refreshObjective();
+});
+
+// A leitura não solta o mouse: o jogador fecha com E, Esc ou no botão.
+function openNote(title, sub, body) {
+  mode = 'note';
+  noteOpen = true;
+  hud.openNote(title, sub, body);
+  hud.waitForNoteClose().then(() => closeNote());
+}
+
+function closeNote() {
+  if (!noteOpen) return;
+  noteOpen = false;
+  hud.closeNote();
+  mode = 'play';
+}
+
+// ------------------------------------------------------------ configurações
+function bindRange(id, key, fmt, after) {
+  const el = document.getElementById(id);
+  const out = document.getElementById(id + 'V');
+  el.value = settings[key];
+  if (out) out.textContent = fmt(settings[key]);
+  el.addEventListener('input', () => {
+    settings[key] = parseFloat(el.value);
+    if (out) out.textContent = fmt(settings[key]);
+    if (after) after();
+    saveSettings();
+  });
+}
+bindRange('sFov', 'fov', v => Math.round(v), () => {
+  camera.fov = settings.fov;
+  camera.updateProjectionMatrix();
+});
+bindRange('sSens', 'sens', v => v.toFixed(2));
+bindRange('sVol', 'volMaster', v => Math.round(v * 100) + '%', () => audio.applyVolumes());
+bindRange('sSfx', 'volSfx', v => Math.round(v * 100) + '%', () => audio.applyVolumes());
+
+const qSel = document.getElementById('sQ');
+qSel.value = settings.quality;
+qSel.addEventListener('change', () => {
+  settings.quality = qSel.value;
+  saveSettings();
+  const q = quality();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.dpr));
+  renderer.shadowMap.enabled = q.shadows;
+  userFacingNote('Qualidade definida. Recarregue a página para reconstruir o cenário com a nova qualidade.');
+});
+const invEl = document.getElementById('sInv');
+invEl.checked = settings.invertY;
+invEl.addEventListener('change', () => { settings.invertY = invEl.checked; saveSettings(); });
+
+function userFacingNote(text) { hud.toast(text, 4); }
+
+// ------------------------------------------------------------ resize
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ------------------------------------------------------------ loop
+const uiLight = new THREE.PointLight(0x223344, 6, 12, 2);
+uiLight.position.set(0, 3.4, 14);
+scene.add(uiLight);
+
+let frames = 0;
+let hbTimer = 0;
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (mode === 'play') {
+    player.update(dt);
+    world.update(dt, camera.position);
+    interaction.update();
+    hud.update(dt, player);
+    hud.setFlash(player.flashOn);
+    if (touch.enabled) touch.flashState(player.flashOn);
+    if (monster.active) {
+      monster.update(dt, player);
+      hud.setDanger(monster.tension);
+      audio.setTension(monster.tension);
+      hbTimer -= dt;
+      if (monster.tension > 0.22 && hbTimer <= 0) {
+        audio.heartbeat(monster.tension);
+        hbTimer = 1.45 - monster.tension * 0.8;
+      }
+    }
+  } else if (started) {
+    world.update(dt * 0.3, camera.position);
+  }
+
+  renderer.render(scene, camera);
+  frames++;
+  if (frames === 5) window.__UT_READY__ = true;
+}
+interaction.enabled = true;
+tick();
+
+// Depuração controlada (usada nos testes do projeto).
+window.__UT = {
+  player, world, hud, camera, scene, renderer, interaction, monster,
+  touch, get touchDevice() { return touchDevice; },
+  get mode() { return mode; }, get step() { return step; },
+  hover() { interaction.update(); return interaction.hovered && interaction.hovered.userData.interact.id; }
+};
