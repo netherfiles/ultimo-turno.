@@ -1002,11 +1002,12 @@ export function buildWorld(scene, o) {
       interactables.push(hit);
     }
   }
-  cart(-5.4, 12.9, 0.12, true);
-  cart(-6.2, 13.4, 0.22, true);
-  cart(-5.9, 11.9, -0.1, false);
-  cart(6.2, 13.1, -0.18, true);
-  cart(7.0, 12.6, -0.28, true);
+  // Os quatro carrinhos da entrada e o carrinho do corredor podem ser pegos.
+  cart(-5.4, 12.9, 0.12, true, true);
+  cart(-6.2, 13.4, 0.22, true, true);
+  cart(-5.9, 11.9, -0.1, false, false);
+  cart(6.2, 13.1, -0.18, true, true);
+  cart(7.0, 12.6, -0.28, true, true);
   cart(-2.1, -1.6, 1.35, false, true); // carrinho interativo no corredor
 
   // Oito câmeras de CFTV distribuídas por pontos distintos do mercado.
@@ -1316,12 +1317,14 @@ export function buildWorld(scene, o) {
     updateCarriedCart(playerPos,yaw) {
       const item=carts.find(c=>c.carried);
       if(!item) return;
-      const forwardX=-Math.sin(yaw), forwardZ=-Math.cos(yaw);
-      const x=playerPos.x+forwardX*1.02, z=playerPos.z+forwardZ*1.02;
+      // O carrinho fica atrás do jogador; a alça (lado -Z do modelo)
+      // aponta para ele, como um carrinho real sendo empurrado.
+      const x=playerPos.x+Math.sin(yaw)*1.05;
+      const z=playerPos.z+Math.cos(yaw)*1.05;
       item.group.position.set(x,0,z);
-      item.group.rotation.y=yaw+Math.PI;
-      item.collider.x0=x-.42;item.collider.x1=x+.42;
-      item.collider.z0=z-.62;item.collider.z1=z+.62;
+      item.group.rotation.y=yaw;
+      item.collider.x0=x-.48;item.collider.x1=x+.48;
+      item.collider.z0=z-.66;item.collider.z1=z+.66;
     },
     hasCarriedCart() { return carts.some(c=>c.carried); },
     setProductVisible(item, visible, position) {
