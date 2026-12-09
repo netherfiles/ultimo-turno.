@@ -93,9 +93,15 @@ class Products {
   }
   build(scene) {
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.48, metalness: 0.015 });
     const mesh = new THREE.InstancedMesh(geo, mat, this.items.length);
+    const labelMat = new THREE.MeshStandardMaterial({
+      color: 0xf3ead4, roughness: 0.72, metalness: 0,
+      emissive: 0x17130b, emissiveIntensity: 0.12
+    });
+    const labels = new THREE.InstancedMesh(geo, labelMat, this.items.length);
     mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    labels.instanceMatrix.setUsage(THREE.StaticDrawUsage);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(),
       p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
     this.items.forEach((it, i) => {
@@ -105,11 +111,20 @@ class Products {
       m.compose(p, q, s);
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, col.setHex(it.color));
+      // Small paper label on the aisle-facing side of each package.
+      const labelW = Math.min(it.w * 0.72, 0.13);
+      const labelH = Math.min(it.h * 0.48, 0.12);
+      p.set(it.x + it.w * 0.505, it.y, it.z);
+      s.set(0.009, labelH, Math.min(it.d * 0.72, 0.16));
+      m.compose(p, q, s);
+      labels.setMatrixAt(i, m);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    labels.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.frustumCulled = false;
-    scene.add(mesh);
+    labels.frustumCulled = false;
+    scene.add(mesh, labels);
     return mesh;
   }
 }
@@ -752,7 +767,21 @@ export function buildWorld(scene, o) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 0.9),
         new THREE.MeshStandardMaterial({ color: 0xb0895e, roughness: 0.95 }));
       b.position.set(x, 0.35 + i * 0.44, z);
-      b.castShadow = true; scene.add(b);
+      b.castShadow = true; b.receiveShadow = true; scene.add(b);
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.424, 0.91),
+        new THREE.MeshStandardMaterial({ color: 0xd8bd87, roughness: 0.82 }));
+      tape.position.set(x, b.position.y, z);
+      scene.add(tape);
+      const shippingLabel = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.18, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0xe8e2d3, roughness: 0.9 }));
+      shippingLabel.position.set(x + 0.556, b.position.y + 0.025, z - 0.12);
+      scene.add(shippingLabel);
+      for (let line = 0; line < 3; line++) {
+        const mark = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.012, 0.16 - line * 0.025),
+          new THREE.MeshStandardMaterial({ color: 0x343434, roughness: 1 }));
+        mark.position.set(x + 0.565, b.position.y + 0.065 - line * 0.035, z - 0.12);
+        scene.add(mark);
+      }
     }
     colliders.push({ x0: x - 0.7, x1: x + 0.7, z0: z - 0.6, z1: z + 0.6, h: 1.5, active: true });
   }
