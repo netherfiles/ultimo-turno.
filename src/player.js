@@ -43,6 +43,7 @@ export class Player {
     this.flash.castShadow = settings.quality === 'alto';
     this.flash.shadow.mapSize.set(1024, 1024);
     this.flash.shadow.bias = -0.0006;
+    this._dir = new THREE.Vector3();
     this.flashTarget = new THREE.Object3D();
     this.flashOn = false;
     this.flash.intensity = 0;
@@ -77,6 +78,17 @@ export class Player {
     // Apply the eye height immediately so a touch toggle can never leave
     // the camera visually stuck halfway between crouch and standing.
     this.eye = on ? EYE_CROUCH : EYE_STAND;
+  }
+
+  // Aplica sombra da lanterna conforme o perfil, sem recriar a luz.
+  setQuality(q, touch) {
+    const shadows = !!q.flashShadow && (!touch || !!q.shadowTouch);
+    this.flash.castShadow = shadows;
+    if (shadows) {
+      const size = touch ? 512 : 1024;
+      this.flash.shadow.mapSize.set(size, size);
+      this.flash.shadow.bias = -0.0006;
+    }
   }
 
   toggleFlash() {
@@ -200,7 +212,7 @@ export class Player {
     this.flash.intensity += ((this.flashOn ? 13 : 0) - this.flash.intensity) * Math.min(1, dt * 12);
     const cp = this.camera.position;
     this.flash.position.set(cp.x, cp.y - 0.08, cp.z);
-    const dir = new THREE.Vector3(0, 0, -1).applyEuler(this.camera.rotation);
+    const dir = this._dir.set(0, 0, -1).applyEuler(this.camera.rotation);
     this.flashTarget.position.copy(cp).addScaledVector(dir, 8);
     this.flash.target = this.flashTarget;
   }

@@ -5,25 +5,32 @@ import { Player } from './player.js';
 import { Interaction } from './interact.js';
 import { HUD } from './hud.js';
 import { AudioEngine } from './audio.js';
-import { settings, loadSettings, saveSettings, quality } from './settings.js';
+import { settings, loadSettings, saveSettings, quality, detectQuality, effectiveShadows } from './settings.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { Funcionario } from './monster.js';
 
 loadSettings();
 
-// Perfil médio como padrão no celular: alvo de renderização 720p.
+// No celular o padrão depende do aparelho. Aparelho modesto começa em
+// "baixo" para o jogo abrir jogável; quem já salvou mantém a escolha.
 const touchDevice = isTouchDevice();
-if (touchDevice && !localStorage.getItem('ultimo-turno:settings:v1')) {
-  settings.quality = 'medio';
-  settings.fov = 82;
+if (!localStorage.getItem('ultimo-turno:settings:v1')) {
+  settings.quality = detectQuality(touchDevice);
+  if (touchDevice) settings.fov = 82;
 }
 
 // ------------------------------------------------------------ render
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  // MSAA pesa no celular: a resolução já é reduzida pelo perfil.
+  antialias: !touchDevice,
+  powerPreference: 'high-performance',
+  stencil: false
+});
 renderer.setPixelRatio(1);
-renderer.shadowMap.enabled = quality().shadows;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = effectiveShadows(quality(), touchDevice);
+renderer.shadowMap.type = touchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -42,7 +49,7 @@ const moon = new THREE.DirectionalLight(0x8fa8c8, 0.35);
 moon.position.set(-18, 26, 22);
 scene.add(moon);
 
-const world = buildWorld(scene, { quality: quality() });
+const world = buildWorld(scene, { quality: quality(), touch: touchDevice });
 
 // Central de CFTV: as oito câmeras são renderizadas somente quando a
 // central está aberta, evitando custo extra durante a exploração normal.
@@ -155,6 +162,7 @@ function updateCCTVFeeds(){
 const audio = new AudioEngine(settings);
 const hud = new HUD();
 const player = new Player(camera, world, settings, audio);
+player.setQuality(quality(), touchDevice);
 scene.add(player.flash);
 scene.add(player.flashTarget);
 camera.rotation.order = 'YXZ';
@@ -194,6 +202,7 @@ function refreshObjective() {
   return next;
 }
 
+
 function advance(id) {
   if (done[id]) return;
   done[id] = true;
@@ -227,6 +236,8 @@ function enterFullscreen() {
 function startGame() {
   document.getElementById('menu').classList.add('hide');
   refreshObjective();
+  hud.setFlash(player.flashOn);
+  touch.crouchState(false);
   hud.show(true);
   mode = 'play';
   started = true;
@@ -245,6 +256,9 @@ function startGame() {
 function pause() {
   if (mode !== 'play') return;
   mode = 'paused';
+  // Solta direcional, olhar e correr: nenhum toque fica preso no pause.
+  touch.reset();
+  if (document.pointerLockElement) { skipUnlockPause = true; document.exitPointerLock(); }
   document.getElementById('paused').classList.add('on');
 }
 
@@ -252,7 +266,13 @@ function resume() {
   if (mode !== 'paused') return;
   document.getElementById('paused').classList.remove('on');
   mode = 'play';
-  lockPointer();
+  touch.reset();
+  if (touchDevice) {
+    touch.enable(true);
+    if (audio.ctx && audio.ctx.resume) audio.ctx.resume();
+  } else {
+    lockPointer();
+  }
 }
 
 document.getElementById('bPlay').addEventListener('click', startGame);
@@ -319,7 +339,7 @@ window.addEventListener('keydown', (e) => {
     closeNote();
   }
   if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }
-  if (e.code === 'KeyQ' && mode==='play' && world.hasCarriedCart()) { world.dropCarriedCart(); hud.toast('Carrinho solto.',1.4); }
+  if (e.code === 'KeyQ' && mode==='play' && world.hasCarriedCart()) { world.dropCarriedCart(player); hud.toast('Carrinho solto.',1.4); }
   if (e.code === 'Escape') {
     if (cctvView) { closeCCTV(); skipUnlockPause = true; }
     else if (noteOpen) closeNote();
@@ -337,13 +357,12 @@ const touch = new TouchControls({
     touch.flashState(player.flashOn);
   },
   onCrouch: () => {
-    // Explicit state transition: the same button always alternates
-    // Agachar/Levantar, without inheriting a keyboard modifier.
+    // O mesmo botão sempre alterna Agachar/Levantar, sem herdar o teclado.
     player.setCrouch(!player.toggleCrouch);
     touch.crouchState(player.toggleCrouch);
   },
   onPause: () => pause(),
-  onDrop: () => { if(world.hasCarriedCart()){world.dropCarriedCart();hud.toast('Carrinho solto.',1.4);} else dropItem(); },
+  onDrop: () => { if(world.hasCarriedCart()){world.dropCarriedCart(player);hud.toast('Carrinho solto.',1.4);} else dropItem(); },
   onSprint: (v) => { player.touchSprint = v; }
 });
 player.touchMove = touch.move;
@@ -365,7 +384,7 @@ function handleAction(id, it, product) {
   if (id.startsWith('cart:')) {
     if(world.hasCarriedCart()){hud.toast('Solte o carrinho atual antes de pegar outro.',1.8);return;}
     const held=world.startCarryCart(Number(id.slice(5)));
-    hud.toast(held?'Você segurou o puxador. Caminhe para conduzir o carrinho.':'Não foi possível segurar esse carrinho.',2.2);
+    hud.toast(held?'Carrinho na mão. A alça fica presa à sua direita.':'Não foi possível segurar esse carrinho.',2.2);
     return;
   }
   if (id === 'hide') { enterHide(it); return; }
@@ -452,6 +471,7 @@ export function enterHide(it) {
   const spot = (it && it.spot) ? it.spot : new THREE.Vector3(player.pos.x, 0, player.pos.z);
   const yaw = (it && it.yaw != null) ? it.yaw : player.yaw;
   player.hide(spot, yaw);
+  touch.crouchState(false);
   hud.prompt('Sair do armário', touchDevice ? 'TOQUE' : 'E');
   hud.toast('Você fecha o armário e prende a respiração.', 3.4);
   audio.ui('ok');
@@ -459,6 +479,7 @@ export function enterHide(it) {
 
 function leaveHide() {
   player.unhide();
+  touch.crouchState(false);
   hud.prompt(null);
   hud.toast('Você sai do armário.', 2);
   audio.ui('no');
@@ -480,11 +501,13 @@ function endGame() {
 }
 
 function restart() {
-  inventory.splice(0);hud.setInventory(inventory);
+  inventory.splice(0); hud.setInventory(inventory);
   document.getElementById('caught').classList.remove('on');
   player.reset();
   monster.reset();
   hud.setDanger(0);
+  hud.setFlash(player.flashOn);
+  touch.crouchState(false);
   mode = 'play';
   hud.toast('O turno recomeça. Ele também.', 4);
   if (touchDevice) touch.enable(true); else lockPointer();
@@ -500,6 +523,7 @@ document.getElementById('cMenu').addEventListener('click', () => {
   player.reset();
   monster.deactivate();
   monster.reset();
+  touch.enable(false);
   mode = 'menu';
   started = false;
   refreshObjective();
@@ -509,9 +533,11 @@ document.getElementById('cMenu').addEventListener('click', () => {
 function openNote(title, sub, body) {
   mode = 'note';
   noteOpen = true;
+  touch.reset();
   hud.openNote(title, sub, body);
-  hud.waitForNoteClose().then(() => closeNote());
 }
+
+hud.onNoteClose = () => closeNote();
 
 function closeNote() {
   if (!noteOpen) return;
@@ -543,13 +569,30 @@ bindRange('sSfx', 'volSfx', v => Math.round(v * 100) + '%', () => audio.applyVol
 
 const qSel = document.getElementById('sQ');
 qSel.value = settings.quality;
+
+// Aplica o perfil na hora: resolução, sombras, luzes e partículas.
+function applyQuality(q) {
+  const shadows = effectiveShadows(q, touchDevice);
+  const changedShadows = renderer.shadowMap.enabled !== shadows;
+  renderer.shadowMap.enabled = shadows;
+  renderer.shadowMap.needsUpdate = true;
+  if (changedShadows) {
+    scene.traverse(o => {
+      if (!o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) m.needsUpdate = true;
+    });
+  }
+  world.applyQuality(q);
+  player.setQuality(q, touchDevice);
+  resize();
+}
+
 qSel.addEventListener('change', () => {
   settings.quality = qSel.value;
   saveSettings();
-  const q = quality();
-  renderer.setPixelRatio(1);
-  renderer.shadowMap.enabled = q.shadows;
-  userFacingNote('Qualidade definida. Recarregue a página para reconstruir o cenário com a nova qualidade.');
+  applyQuality(quality());
+  userFacingNote('Qualidade aplicada: ' + qSel.options[qSel.selectedIndex].text + '.');
 });
 const invEl = document.getElementById('sInv');
 invEl.checked = settings.invertY;
@@ -559,17 +602,36 @@ function userFacingNote(text) { hud.toast(text, 4); }
 
 // ------------------------------------------------------------ resize
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  // 720 linhas de renderização; a largura acompanha a proporção real da tela.
-  // Em 16:9 isso resulta em 1280x720; em telas ultrawide evita esticar a imagem.
-  const renderH = 720;
-  const renderW = Math.max(1, Math.round(renderH * (w / h)));
-  renderer.setSize(renderW, renderH, false);
+  const w = Math.max(1, window.innerWidth || 1);
+  const h = Math.max(1, window.innerHeight || 1);
+  const q = quality();
+  // Escala relativa ao tamanho CSS, com limite de pixels. O tamanho fixo em
+  // 720 linhas deixava o celular deitado renderizando 1600x720 sem precisar.
+  const budgetScale = Math.sqrt(q.maxPixels / (w * h));
+  const scale = Math.max(0.5, Math.min(q.renderScale, budgetScale));
+  renderer.setPixelRatio(1);
+  renderer.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => {
+  // Giro de tela: estado do jogo continua, mas nenhum toque fica preso.
+  touch.reset();
+  resize();
+});
 resize();
+
+// Aba em segundo plano: pausa o turno e silencia o áudio.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (mode === 'play') pause();
+    touch.reset();
+    if (audio.ctx && audio.ctx.suspend) audio.ctx.suspend();
+  } else if (audio.ctx && audio.ctx.resume && mode === 'play') {
+    audio.ctx.resume();
+  }
+});
 
 // GameSir X5 Lite / controles USB-C Android: mapeamento padrão Android Gamepad.
 const gamepadPrev={};
@@ -594,7 +656,7 @@ function updateGamepad(dt){
   if(edge(2)){player.toggleFlash();hud.setFlash(player.flashOn);}
   if(edge(3)) dropItem();
   if(edge(9)){if(mode==='play')pause();}
-  if(edge(8)&&world.hasCarriedCart()){world.dropCarriedCart();hud.toast('Carrinho solto.',1.4);}
+  if(edge(8)&&world.hasCarriedCart()){world.dropCarriedCart(player);hud.toast('Carrinho solto.',1.4);}
 }
 window.addEventListener('gamepadconnected',e=>hud.toast('Controle conectado: '+(e.gamepad.id||'GameSir X5 Lite'),2.4));
 window.addEventListener('gamepaddisconnected',()=>{player.gamepadMove={x:0,y:0};player.gamepadSprint=false;});
@@ -606,6 +668,8 @@ scene.add(uiLight);
 
 let frames = 0;
 let hbTimer = 0;
+let interactTimer = 0;
+const INTERACT_STEP = touchDevice ? 0.08 : 0.033;
 function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -614,8 +678,14 @@ function tick() {
     if (!cctvView) {
       updateGamepad(dt);
       player.update(dt);
-      world.updateCarriedCart(player.pos,camera);
-      interaction.update();
+      world.updateCarriedCart(player, dt);
+      // O raio de interação não precisa de 60 Hz; no celular 12 Hz basta
+      // para o aviso aparecer e poupa CPU a cada quadro.
+      interactTimer -= dt;
+      if (interactTimer <= 0) {
+        interaction.update();
+        interactTimer = INTERACT_STEP;
+      }
     } else {
       hud.prompt(null);
     }
