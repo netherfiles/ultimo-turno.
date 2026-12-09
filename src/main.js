@@ -343,7 +343,7 @@ const touch = new TouchControls({
     touch.crouchState(player.toggleCrouch);
   },
   onPause: () => pause(),
-  onDrop: () => dropItem(),
+  onDrop: () => { if(world.hasCarriedCart()){world.dropCarriedCart();hud.toast('Carrinho solto.',1.4);} else dropItem(); },
   onSprint: (v) => { player.touchSprint = v; }
 });
 player.touchMove = touch.move;
@@ -585,7 +585,7 @@ function updateGamepad(dt){
   player.gamepadMove.x=dead(ax[0]||0);
   player.gamepadMove.y=-dead(ax[1]||0);
   const rx=dead(ax[2]||0), ry=dead(ax[3]||0);
-  if(rx||ry) player.onMouse(rx*dt*950,ry*dt*950);
+  if(rx||ry) player.onMouse(rx*dt*600,ry*dt*600);
   const pressed=(i)=>!!(pad.buttons[i]&&pad.buttons[i].pressed);
   const edge=(i)=>{const now=pressed(i),was=!!gamepadPrev[i];gamepadPrev[i]=now;return now&&!was;};
   player.gamepadSprint=pressed(4)||pressed(5);
