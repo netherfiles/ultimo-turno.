@@ -112,12 +112,35 @@ class Products {
     const bread = new THREE.CapsuleGeometry(0.28, 0.42, 3, 8);
     const tube = new THREE.CapsuleGeometry(0.22, 0.46, 3, 8);
     const roll = new THREE.CylinderGeometry(0.42, 0.42, 1, 12);
-    // Embalagens reconhecíveis para a seção de laticínios e massas.
-    const milk = new THREE.BoxGeometry(0.78, 1, 0.78);
-    const cheese = new THREE.ConeGeometry(0.52, 1, 3);
-    const butter = new THREE.BoxGeometry(1, 0.62, 0.82);
-    const pasta = new THREE.BoxGeometry(0.78, 1, 0.24);
-    const yogurt = new THREE.CylinderGeometry(0.42, 0.34, 0.72, 12);
+    // Silhuetas próprias: garrafa de leite, cunha de queijo, tablete,
+    // pacote flexível de massa e pote de iogurte.
+    const milk = new THREE.LatheGeometry([
+      new THREE.Vector2(0,-0.5), new THREE.Vector2(0.25,-0.5),
+      new THREE.Vector2(0.29,-0.40), new THREE.Vector2(0.29,0.18),
+      new THREE.Vector2(0.23,0.28), new THREE.Vector2(0.13,0.34),
+      new THREE.Vector2(0.13,0.46), new THREE.Vector2(0.09,0.5),
+      new THREE.Vector2(0,0.5)
+    ], 16);
+    const cheeseShape = new THREE.Shape();
+    cheeseShape.moveTo(-0.5,-0.5); cheeseShape.lineTo(0.5,-0.5);
+    cheeseShape.lineTo(0.5,0.18); cheeseShape.lineTo(-0.5,0.5);
+    cheeseShape.closePath();
+    const cheese = new THREE.ExtrudeGeometry(cheeseShape, {
+      depth:0.72, bevelEnabled:true, bevelSegments:2, steps:1,
+      bevelSize:0.035, bevelThickness:0.035, curveSegments:3
+    });
+    cheese.translate(0,0,-0.36);
+    const butterShape = new THREE.Shape();
+    butterShape.moveTo(-0.5,-0.38); butterShape.lineTo(0.5,-0.38);
+    butterShape.lineTo(0.5,0.38); butterShape.lineTo(-0.5,0.38);
+    butterShape.closePath();
+    const butter = new THREE.ExtrudeGeometry(butterShape, {
+      depth:0.72, bevelEnabled:true, bevelSegments:3, steps:1,
+      bevelSize:0.07, bevelThickness:0.07, curveSegments:4
+    });
+    butter.translate(0,0,-0.36);
+    const pasta = new THREE.CapsuleGeometry(0.24,0.5,3,8);
+    const yogurt = new THREE.CylinderGeometry(0.42,0.32,0.72,16);
     const geometries = { carton: box, pouch: box, soap: box, can, jar, bottle, detergent, spray: bottle, bread, tube, roll, milk, cheese, butter, pasta, yogurt };
     const groups = new Map();
     for (const item of this.items) {
@@ -417,8 +440,8 @@ export function buildWorld(scene, o) {
             can:[0.19,0.28,0.19], jar:[0.22,0.25,0.22], bottle:[0.19,0.38,0.19],
             detergent:[0.28,0.38,0.22], spray:[0.18,0.39,0.18], bread:[0.28,0.2,0.22],
             tube:[0.15,0.34,0.15], roll:[0.24,0.28,0.24], box:[0.28,0.26,0.24],
-            milk:[0.27,0.38,0.25], cheese:[0.28,0.25,0.28], butter:[0.28,0.16,0.22],
-            pasta:[0.25,0.38,0.10], yogurt:[0.20,0.22,0.20]
+            milk:[0.24,0.38,0.24], cheese:[0.30,0.24,0.25], butter:[0.30,0.17,0.23],
+            pasta:[0.24,0.38,0.13], yogurt:[0.20,0.22,0.20]
           };
           const [w,h,d] = dimensions[type] || dimensions.carton;
           const color = colors[(index + Math.floor(y * 5) + (side === 1 ? 2 : 0)) % colors.length];
