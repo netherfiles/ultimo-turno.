@@ -88,8 +88,12 @@ export class TouchControls {
     // botões
     const press = (id, fn) => {
       const b = layer.querySelector(id);
+      b.style.touchAction = 'none';
+      b.style.userSelect = 'none';
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        e.stopPropagation();
         b.classList.add('act');
         fn();
       });
