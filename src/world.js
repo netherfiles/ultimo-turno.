@@ -809,7 +809,32 @@ export function buildWorld(scene, o) {
 
   // Monitoramento
   desk(-9.2, -12.2);
-  for (let i = 0; i < 4; i++) monitor(-10.2 + i * 0.62, 1.28, -12.55, 0, 0.55);
+  // Notebook de monitoramento: base, teclado, dobradiça e tela inclinada.
+  const laptop = new THREE.Group();
+  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.075, 1.02),
+    new THREE.MeshStandardMaterial({ color: 0x30383e, roughness: 0.32, metalness: 0.72 }));
+  laptopBase.position.set(-9.2, 0.91, -12.22); laptop.add(laptopBase);
+  const keyboard = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.012, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x11171c, roughness: 0.7 }));
+  keyboard.position.set(-9.2, 0.953, -12.28); laptop.add(keyboard);
+  const trackpad = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.008, 0.22),
+    new THREE.MeshStandardMaterial({ color: 0x737d83, roughness: 0.4, metalness: 0.35 }));
+  trackpad.position.set(-9.2, 0.961, -11.91); laptop.add(trackpad);
+  const hinge = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.055, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x77828a, metalness: 0.8, roughness: 0.25 }));
+  hinge.position.set(-9.2, 1.02, -12.66); laptop.add(hinge);
+  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.98, 0.075),
+    new THREE.MeshStandardMaterial({ color: 0x171d22, roughness: 0.3, metalness: 0.65 }));
+  screenFrame.position.set(-9.2, 1.52, -12.67); laptop.add(screenFrame);
+  const screenGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.39, 0.84),
+    new THREE.MeshBasicMaterial({ color: 0x102a32, toneMapped: false }));
+  screenGlass.position.set(-9.2, 1.53, -12.625); laptop.add(screenGlass);
+  const webcam = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0x8dd8e8 }));
+  webcam.position.set(-9.2, 1.985, -12.62); laptop.add(webcam);
+  scene.add(laptop);
+  screenGlass.userData.interact = { id: 'cctv:laptop', label: 'Abrir central de monitoramento' };
+  interactables.push(screenGlass);
   solid(0.9, 1.6, 0.4, darkMetal, -12.6, 1.2, -14.7, true);
 
   // Depósito
@@ -933,34 +958,23 @@ export function buildWorld(scene, o) {
   cart(7.0, 12.6, -0.28, true);
   cart(-2.1, -1.6, 1.35, false); // carrinho abandonado no corredor
 
-  // Quatro feeds reais para os monitores da sala de monitoramento.
-  // As câmeras virtuais acompanham os pontos físicos instalados no teto.
-  const cctvTargets = [
-    new THREE.Vector3(-8.5, 1.0, 10.0),   // entrada e caixas
-    new THREE.Vector3(-8.0, 1.0, -1.5),   // corredores esquerdos
-    new THREE.Vector3(8.5, 1.0, 9.0),     // entrada lateral
-    new THREE.Vector3(8.0, 1.0, -2.0)     // corredores direitos
+  // Oito câmeras de CFTV distribuídas por pontos distintos do mercado.
+  const cctvSpecs = [
+    { label:'01 · ENTRADA PRINCIPAL', position:[-21.7,3.85,13.2], target:[-8,1,11] },
+    { label:'02 · CAIXAS', position:[21.7,3.85,12.6], target:[8,1,10] },
+    { label:'03 · CORREDOR ESQUERDO', position:[-21.7,3.85,-8.4], target:[-10,1,-1] },
+    { label:'04 · CORREDOR CENTRAL', position:[0,3.9,13.8], target:[0,1,-2] },
+    { label:'05 · CORREDOR DIREITO', position:[21.7,3.85,-8.4], target:[10,1,-1] },
+    { label:'06 · ESTOQUE', position:[9.4,3.85,-8.6], target:[4,1,-10] },
+    { label:'07 · ADMINISTRAÇÃO', position:[-8.4,3.85,-14.2], target:[-16,1,-12] },
+    { label:'08 · ACESSO LATERAL', position:[-8.4,3.85,9.6], target:[8,1,7] }
   ];
-  const cctvPositions = [
-    new THREE.Vector3(-21.7, 3.85, 13.2),
-    new THREE.Vector3(-21.7, 3.85, -8.4),
-    new THREE.Vector3(21.7, 3.85, 12.6),
-    new THREE.Vector3(21.7, 3.85, -8.4)
-  ];
-  const cctvCameras = cctvPositions.map((p, i) => {
-    const c = new THREE.PerspectiveCamera(66, 16 / 9, 0.12, 65);
-    c.position.copy(p);
-    c.lookAt(cctvTargets[i]);
-    c.updateProjectionMatrix();
-    return c;
-  });
-  const cctvFeeds = monitorScreens.slice(1, 5).map((screen, i) => ({
-    camera: cctvCameras[i], screen, label: ['ENTRADA / CAIXAS', 'CORREDOR ESQUERDO', 'ACESSO LATERAL', 'CORREDOR DIREITO'][i]
-  }));
-  // As telas ficam identificadas no centro de monitoramento.
-  cctvFeeds.forEach((feed, i) => {
-    feed.screen.userData.interact = { id: 'cctv:' + i, label: 'Ver câmera ' + (i + 1) };
-    interactables.push(feed.screen);
+  const cctvFeeds = cctvSpecs.map((spec, i) => {
+    const cam = new THREE.PerspectiveCamera(70, 16 / 9, 0.12, 75);
+    cam.position.set(...spec.position);
+    cam.lookAt(...spec.target);
+    cam.updateProjectionMatrix();
+    return { camera:cam, label:spec.label, index:i };
   });
 
   // câmeras de segurança no teto
@@ -981,11 +995,13 @@ export function buildWorld(scene, o) {
     scene.add(g);
   }
   secCam(-21.7, 4.1, 13.2, -0.6);
-  secCam(-21.7, 4.1, -8.4, -0.5);
   secCam(21.7, 4.1, 12.6, 3.7);
+  secCam(-21.7, 4.1, -8.4, -0.5);
+  secCam(0, 4.1, 13.8, Math.PI);
   secCam(21.7, 4.1, -8.4, 3.6);
-  secCam(-8.4, 4.1, 9.6, 0.9);
   secCam(9.4, 4.1, -8.6, 2.3);
+  secCam(-8.4, 4.1, -14.2, 0.9);
+  secCam(-8.4, 4.1, 9.6, 0.9);
 
   // placas suspensas sobre os corredores
   const hangMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a4, roughness: 0.7 });
