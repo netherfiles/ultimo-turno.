@@ -46,52 +46,14 @@ export class Player {
     this.flashTarget = new THREE.Object3D();
     this.flashOn = false;
     this.flash.intensity = 0;
-    // Braço direito em pose fechada, segurando a lanterna. Evita mãos duplicadas e dedos soltos.
+    // Mãos desativadas temporariamente: o modelo procedural anterior deformava
+    // a anatomia. O asset recebido é uma malha estática sem esqueleto/animações;
+    // não fingimos que ele está integrado. A lanterna continua funcional.
     this.handRig = new THREE.Group();
+    this.handRig.visible = false;
     this.camera.add(this.handRig);
-    const skin = new THREE.MeshStandardMaterial({color:0x9b684f, roughness:0.78});
-    const nail = new THREE.MeshStandardMaterial({color:0x805747, roughness:0.72});
-    const hand = new THREE.Group();
-    hand.position.set(.34,-.34,-.62);
-    hand.rotation.set(-.12,.04,-.12);
-    this.handRig.add(hand);
-    const capsuleBetween=(parent,a,b,r1,r2,mat)=>{
-      const av=new THREE.Vector3(...a), bv=new THREE.Vector3(...b), d=bv.clone().sub(av);
-      const m=new THREE.Mesh(new THREE.CapsuleGeometry((r1+r2)*.5,Math.max(.001,d.length()-r1-r2),4,10),mat);
-      m.position.copy(av).add(bv).multiplyScalar(.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
-      parent.add(m); return m;
-    };
-    const ellipsoid=(parent,pos,scale,mat)=>{
-      const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),mat);
-      m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m;
-    };
-    // Antebraço entrando pela borda inferior da tela.
-    capsuleBetween(hand,[0,-.23,.30],[0,-.09,.02],.075,.078,skin);
-    // Palma orientada para dentro, com polegar envolvendo o corpo da lanterna.
-    ellipsoid(hand,[0,-.015,-.015],[.105,.105,.055],skin);
-    for(let i=0;i<4;i++){
-      const x=-.066+i*.044;
-      capsuleBetween(hand,[x,.005,-.035],[x*.88,-.075,-.095],.021,.018,skin);
-      ellipsoid(hand,[x*.88,-.076,-.096],[.018,.021,.018],nail);
-    }
-    capsuleBetween(hand,[.085,-.005,-.005],[.125,-.065,-.075],.027,.022,skin);
-    capsuleBetween(hand,[.125,-.065,-.075],[.075,-.09,-.12],.022,.018,skin);
-    const flashlight=new THREE.Group();
-    const torchMat=new THREE.MeshStandardMaterial({color:0x20282d,roughness:.32,metalness:.72});
-    const body=new THREE.Mesh(new THREE.CylinderGeometry(.027,.034,.24,20),torchMat);
-    body.rotation.x=Math.PI/2;flashlight.add(body);
-    const bezel=new THREE.Mesh(new THREE.CylinderGeometry(.047,.04,.045,24),new THREE.MeshStandardMaterial({color:0x8e999d,roughness:.24,metalness:.85}));
-    bezel.rotation.x=Math.PI/2;bezel.position.z=-.13;flashlight.add(bezel);
-    const lens=new THREE.Mesh(new THREE.CircleGeometry(.033,24),new THREE.MeshBasicMaterial({color:0xd9f0ff}));
-    lens.position.z=-.155;flashlight.add(lens);
-    flashlight.position.set(-.005,-.015,-.105);
-    flashlight.rotation.set(.08,0,.04);
-    hand.add(flashlight);
-    this.leftHand={group:new THREE.Group()};
-    this.rightHand={group:hand,flashlight};
-    this.handRig.renderOrder=3;
-
+    this.leftHand = { group: new THREE.Group() };
+    this.rightHand = { group: new THREE.Group(), flashlight: new THREE.Group() };
 
     this._onKeyDown = (e) => {
       this.keys[e.code] = true;
