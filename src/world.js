@@ -1317,12 +1317,13 @@ export function buildWorld(scene, o) {
     updateCarriedCart(playerPos,yaw) {
       const item=carts.find(c=>c.carried);
       if(!item) return;
-      // O carrinho fica atrás do jogador; a alça (lado -Z do modelo)
-      // aponta para ele, como um carrinho real sendo empurrado.
-      const x=playerPos.x+Math.sin(yaw)*1.05;
-      const z=playerPos.z+Math.cos(yaw)*1.05;
+      // Carrinho à frente do jogador, dentro do campo de visão.
+      // O modelo tem a alça no lado -Z; giramos 180° para deixá-la
+      // voltada para o jogador, enquanto o cesto segue à frente.
+      const x=playerPos.x-Math.sin(yaw)*1.45;
+      const z=playerPos.z-Math.cos(yaw)*1.45;
       item.group.position.set(x,0,z);
-      item.group.rotation.y=yaw;
+      item.group.rotation.y=yaw+Math.PI;
       item.collider.x0=x-.48;item.collider.x1=x+.48;
       item.collider.z0=z-.66;item.collider.z1=z+.66;
     },
