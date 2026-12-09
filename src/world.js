@@ -154,19 +154,42 @@ class Products {
     }
     const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion();
     const pos = new THREE.Vector3(), scale = new THREE.Vector3(), color = new THREE.Color();
+    // Cores principais e secundárias inspiradas nas embalagens comerciais de cada marca.
+    // A cor principal ocupa a maior área; a secundária aparece em faixas e selos,
+    // evitando que todas as embalagens pareçam o mesmo modelo com outra etiqueta.
     const brandStyles = {
-      'Nestlé':['#123c78','#ffffff'], 'Yoki':['#f2bd24','#243044'], 'Heinz':['#c91e32','#ffffff'],
-      'Knorr':['#176b3a','#ffffff'], '3 Corações':['#e5d9c5','#6c3025'],
-      'Coca-Cola':['#d71920','#ffffff'], 'Fanta':['#f07820','#ffffff'], 'Sprite':['#168b48','#ffffff'],
-      'Guaraná Antarctica':['#176b43','#ffffff'], 'Del Valle':['#e6a52b','#ffffff'],
-      'OMO':['#174f9b','#ffffff'], 'Ypê':['#f0cf22','#174f55'], 'Veja':['#e8e8e8','#d42c2c'],
-      'Ariel':['#075e9b','#ffffff'], 'Downy':['#713d91','#ffffff'],
-      'Danone':['#1769aa','#ffffff'], 'Itambé':['#164a91','#ffffff'], 'Président':['#c6a35a','#292929'],
-      'Qualy':['#e8b9c8','#742c4c'], 'Barilla':['#ed1c24','#ffffff'], 'Renata':['#f2c53d','#174c8c'],
-      'Adria':['#d9e8ef','#174b79'], 'Vitarella':['#f4c83e','#173f70'],
-      'Sadia':['#d71f36','#ffffff'], 'Seara':['#c92732','#ffffff'], 'Perdigão':['#d92c38','#ffffff'],
-      'McCain':['#d7a52b','#1c2e4b'], 'Nivea':['#073b83','#ffffff'], 'Dove':['#e9e4d8','#8d7549'],
-      'Rexona':['#0879a8','#ffffff'], 'Colgate':['#df2534','#ffffff'], 'Oral-B':['#164c9c','#ffffff']
+      'Nestlé':['#00529b','#ffffff','#e31b23'],
+      'Yoki':['#f5c400','#17365d','#e33b2f'],
+      'Heinz':['#d71920','#ffffff','#f4eee3'],
+      'Knorr':['#006b3c','#ffffff','#f4d35e'],
+      '3 Corações':['#6b2b23','#f7ead7','#d9a441'],
+      'Coca-Cola':['#e41d2b','#ffffff','#f7f2e8'],
+      'Fanta':['#f36f21','#ffffff','#f9c80e'],
+      'Sprite':['#008b47','#ffffff','#f5d90a'],
+      'Guaraná Antarctica':['#006b3f','#ffffff','#d9e9c5'],
+      'Del Valle':['#e7a52b','#ffffff','#c83332'],
+      'OMO':['#00529b','#ffffff','#e92735'],
+      'Ypê':['#f6d51f','#164a52','#e52d27'],
+      'Veja':['#f5f2e8','#d71920','#f4c21b'],
+      'Ariel':['#0068a8','#ffffff','#f2d22e'],
+      'Downy':['#63358c','#ffffff','#d9c5ea'],
+      'Danone':['#0066a4','#ffffff','#e8f3fa'],
+      'Itambé':['#154c91','#ffffff','#dcebfa'],
+      'Président':['#d6b56d','#272727','#fff2d2'],
+      'Qualy':['#f0b8c8','#782b50','#f6e4ea'],
+      'Barilla':['#e52329','#ffffff','#f7d8d8'],
+      'Renata':['#f4c62f','#164a83','#e23b32'],
+      'Adria':['#e9f0f4','#174b79','#d72c39'],
+      'Vitarella':['#f5d33b','#173f70','#e23b32'],
+      'Sadia':['#d7193f','#ffffff','#f6dce2'],
+      'Seara':['#c92336','#ffffff','#f4e8e8'],
+      'Perdigão':['#c9243b','#ffffff','#f4d9df'],
+      'McCain':['#e8b72b','#1c355e','#d52b2b'],
+      'Nivea':['#003b7a','#ffffff','#dce8f5'],
+      'Dove':['#f2eee4','#8b744b','#c9b58a'],
+      'Rexona':['#007fa8','#ffffff','#d4f2f8'],
+      'Colgate':['#e32935','#ffffff','#f5f5f5'],
+      'Oral-B':['#00529b','#ffffff','#e9f4ff']
     };
     function packageArtwork(item) {
       const c = cvs(512, 512), g = c.getContext('2d');
@@ -178,20 +201,21 @@ class Products {
         g.quadraticCurveTo(x,y,x+r,y); g.closePath();
       };
       const style = brandStyles[item.brand] || ['#344b60','#ffffff'];
-      const base = style[0], ink = style[1];
+      const base = style[0], ink = style[1], accent = style[2] || '#ffffff';
       const type = item.type;
       // Paleta limpa: preserva a cor real da marca, sem escurecer tudo em azul.
       const rgb = [1,3,5].map(i => parseInt(base.slice(i,i+2),16));
-      const tint = rgb.map(v => Math.round(v + (255-v)*0.22));
-      const shade = rgb.map(v => Math.round(v*0.78));
+      const tint = rgb.map(v => Math.round(v + (255-v)*0.08));
+      const shade = rgb.map(v => Math.round(v*0.90));
       const hex = a => '#'+a.map(v=>v.toString(16).padStart(2,'0')).join('');
       const gradient = g.createLinearGradient(0,0,512,512);
       gradient.addColorStop(0,hex(tint)); gradient.addColorStop(.52,base); gradient.addColorStop(1,hex(shade));
       g.fillStyle=gradient; g.fillRect(0,0,512,512);
       // Acabamento discreto, com a identidade cromática da marca em destaque.
-      g.fillStyle='rgba(255,255,255,.10)'; g.fillRect(0,0,512,28);
-      g.fillStyle='rgba(0,0,0,.10)'; g.fillRect(0,446,512,66);
-      g.fillStyle='rgba(255,255,255,.18)'; g.fillRect(0,132,512,5);
+      g.fillStyle=accent; g.fillRect(0,0,512,18);
+      g.fillStyle='rgba(0,0,0,.07)'; g.fillRect(0,446,512,66);
+      g.fillStyle=accent; g.fillRect(0,132,512,9);
+      g.fillStyle='rgba(255,255,255,.16)'; g.fillRect(0,141,512,4);
       g.fillStyle=ink; g.textAlign='center'; g.textBaseline='middle';
       g.font=item.brand.length>12?'bold 43px Arial':'bold 54px Arial';
       g.fillText(String(item.brand).toUpperCase(),256,82,470);
@@ -219,7 +243,7 @@ class Products {
       g.fillText(type==='cleaning'||type==='detergent'?'LIMPEZA PROFUNDA':
         type==='dairy'||type==='milk'||type==='yogurt'?'FRESCO E CREMOSO':
         type==='can'||type==='bottle'?'SABOR ORIGINAL':'QUALIDADE SELECIONADA',256,391);
-      g.fillStyle='rgba(255,255,255,.88)'; g.fillRect(28,454,456,3);
+      g.fillStyle=accent; g.fillRect(28,454,456,5);
       g.fillStyle='#fff'; g.font='15px Arial'; g.textAlign='left';
       g.fillText('INFORMAÇÃO NUTRICIONAL  •  CONTEÚDO',34,482);
       g.textAlign='right'; g.fillText('789'+String(item.id).padStart(9,'0'),478,482);
