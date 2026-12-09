@@ -112,7 +112,13 @@ class Products {
     const bread = new THREE.CapsuleGeometry(0.28, 0.42, 3, 8);
     const tube = new THREE.CapsuleGeometry(0.22, 0.46, 3, 8);
     const roll = new THREE.CylinderGeometry(0.42, 0.42, 1, 12);
-    const geometries = { carton: box, pouch: box, soap: box, can, jar, bottle, detergent, spray: bottle, bread, tube, roll };
+    // Embalagens reconhecíveis para a seção de laticínios e massas.
+    const milk = new THREE.BoxGeometry(0.78, 1, 0.78);
+    const cheese = new THREE.ConeGeometry(0.52, 1, 3);
+    const butter = new THREE.BoxGeometry(1, 0.62, 0.82);
+    const pasta = new THREE.BoxGeometry(0.78, 1, 0.24);
+    const yogurt = new THREE.CylinderGeometry(0.42, 0.34, 0.72, 12);
+    const geometries = { carton: box, pouch: box, soap: box, can, jar, bottle, detergent, spray: bottle, bread, tube, roll, milk, cheese, butter, pasta, yogurt };
     const groups = new Map();
     for (const item of this.items) {
       const type = geometries[item.type] ? item.type : 'carton';
@@ -385,15 +391,16 @@ export function buildWorld(scene, o) {
         MERCEARIA: [['carton','can','jar','pouch'], ['can','carton','pouch'], ['carton','jar','can'], ['pouch','carton','can']],
         BEBIDAS: [['bottle','can','bottle'], ['can','bottle','carton'], ['bottle','bottle','can'], ['carton','bottle','can']],
         LIMPEZA: [['detergent','spray','detergent'], ['bottle','detergent','spray'], ['detergent','box','spray'], ['spray','detergent','bottle']],
-        LATICÍNIOS: [['jar','carton','can'], ['carton','jar','carton'], ['jar','carton','jar'], ['carton','jar','can']],
+        LATICÍNIOS: [['milk','cheese','butter','yogurt'], ['milk','butter','cheese','yogurt'], ['cheese','milk','butter'], ['butter','yogurt','milk','cheese']],
         CONGELADOS: [['pouch','carton','box'], ['box','pouch','carton'], ['carton','box','pouch'], ['pouch','carton','box']],
-        HIGIENE: [['bottle','tube','soap'], ['roll','soap','tube'], ['bottle','soap','tube'], ['tube','bottle','roll']]
+        HIGIENE: [['bottle','tube','soap'], ['roll','soap','tube'], ['bottle','soap','tube'], ['tube','bottle','roll']],
+        MASSAS: [['pasta','pasta','carton'], ['pasta','pouch','pasta'], ['pasta','pasta','pasta'], ['pasta','carton','pasta']]
       };
       const palette = {
         MERCEARIA: [0xd9a441,0xc84c36,0x477b4b,0x315e91,0xe8dfc9],
         BEBIDAS: [0x2875a8,0x9b2934,0x4a8b55,0xb6a04a,0x252d35],
         LIMPEZA: [0x3d9cba,0x4a9b65,0xe4d34e,0x315d9a,0xf0eee5],
-        LATICÍNIOS: [0xf0e8d4,0xd7b94c,0x8bb6c6,0xe5a75b,0xc96b55],
+        LATICÍNIOS: [0xf4eee0,0xf0c84b,0xe8d8a8,0x8bb6c6,0xd9b9a0],
         CONGELADOS: [0x8bbbd1,0xe7edf0,0x4d779a,0x6d9c83,0xe4b85d],
         HIGIENE: [0x69a9bd,0x8b6aa6,0xe8d9c2,0x5c9a83,0xd76e83]
       };
@@ -408,7 +415,9 @@ export function buildWorld(scene, o) {
             carton:[0.25,0.34,0.25], pouch:[0.27,0.32,0.18], soap:[0.22,0.14,0.16],
             can:[0.19,0.28,0.19], jar:[0.22,0.25,0.22], bottle:[0.19,0.38,0.19],
             detergent:[0.28,0.38,0.22], spray:[0.18,0.39,0.18], bread:[0.28,0.2,0.22],
-            tube:[0.15,0.34,0.15], roll:[0.24,0.28,0.24], box:[0.28,0.26,0.24]
+            tube:[0.15,0.34,0.15], roll:[0.24,0.28,0.24], box:[0.28,0.26,0.24],
+            milk:[0.27,0.38,0.25], cheese:[0.28,0.25,0.28], butter:[0.28,0.16,0.22],
+            pasta:[0.25,0.38,0.10], yogurt:[0.20,0.22,0.20]
           };
           const [w,h,d] = dimensions[type] || dimensions.carton;
           const color = colors[(index + Math.floor(y * 5) + (side === 1 ? 2 : 0)) % colors.length];
@@ -441,7 +450,7 @@ export function buildWorld(scene, o) {
     scene.add(pl2);
   }
 
-  const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'CONGELADOS', 'HIGIENE'];
+  const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'MASSAS', 'CONGELADOS', 'HIGIENE'];
   [-14, -9, -4, 1, 6, 11].forEach((x, i) => gondola(x, -7.5, 4.5, categories[i]));
 
   // ------------------------------------------------- área de caixas
@@ -769,7 +778,7 @@ export function buildWorld(scene, o) {
 
   // placas suspensas sobre os corredores
   const hangMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a4, roughness: 0.7 });
-  ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'CONGELADOS', 'HIGIENE'].forEach((name, i) => {
+  ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'MASSAS', 'CONGELADOS', 'HIGIENE'].forEach((name, i) => {
     const x = -14 + i * 5;
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.58),
       new THREE.MeshBasicMaterial({ map: tex(labelTexture(name), 1, 1, aniso), toneMapped: false, side: THREE.DoubleSide }));
