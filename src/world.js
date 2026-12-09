@@ -463,6 +463,7 @@ export function buildWorld(scene, o) {
   const products = new Products();
   const stripMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5 });
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0xb3b7b8, roughness: 0.42, metalness: 0.5 });
+  const priceTagPositions=[];
 
   function gondola(x, z0, z1, category) {
     const len = z1 - z0, cz = (z0 + z1) / 2;
@@ -478,6 +479,7 @@ export function buildWorld(scene, o) {
       solid(1.1, 0.05, len, shelfMat, x, y, cz, false);
       // etiquetas de preço na frente
       for (const side of [-1, 1]) {
+        for(let pz=z0+.55;pz<z1-.25;pz+=1.15)priceTagPositions.push({x:x+side*.585,y:y-.045,z:pz,side});
         const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, len), stripMat);
         strip.position.set(x + side * 0.56, y - 0.05, cz);
         scene.add(strip);
@@ -528,11 +530,15 @@ export function buildWorld(scene, o) {
             HIGIENE: ['Nivea','Dove','Rexona','Colgate','Oral-B']
           };
           const productNames = {
-            carton:'BISCOITO', pouch:'ALIMENTO', soap:'SABONETE', can:'LATA',
-            jar:'CONSERVA', bottle:'BEBIDA', detergent:'DETERGENTE', spray:'LIMPADOR',
-            bread:'PÃO', tube:'CREME', roll:'PAPEL', box:'CONGELADO',
-            milk:'LEITE', cheese:'QUEIJO', butter:'MANTEIGA', pasta:'MACARRÃO', yogurt:'IOGURTE'
+            MERCEARIA:{carton:'BISCOITO RECHEADO',pouch:'FEIJÃO PRONTO',can:'MILHO VERDE',jar:'MOLHO DE TOMATE'},
+            BEBIDAS:{bottle:'REFRIGERANTE',can:'REFRIGERANTE LATA',carton:'SUCO NÉCTAR'},
+            LIMPEZA:{detergent:'DETERGENTE LÍQUIDO',spray:'LIMPADOR MULTIUSO',bottle:'AMACIANTE'},
+            LATICÍNIOS:{milk:'LEITE INTEGRAL',cheese:'QUEIJO',butter:'MANTEIGA',yogurt:'IOGURTE NATURAL'},
+            MASSAS:{pasta:'ESPAGUETE',pouch:'MACARRÃO PARAFUSO',carton:'LASANHA'},
+            CONGELADOS:{pouch:'BATATA CONGELADA',box:'PIZZA CONGELADA',carton:'HAMBÚRGUER'},
+            HIGIENE:{bottle:'SHAMPOO',tube:'CREME DENTAL',soap:'SABONETE',roll:'PAPEL HIGIÊNICO'}
           };
+          const deptNames=productNames[category]||productNames.MERCEARIA;
           const brand = (brandSets[category] || brandSets.MERCEARIA)[(index + Math.floor(y * 3) + (side === 1 ? 1 : 0)) % (brandSets[category] || brandSets.MERCEARIA).length];
           products.add(
             x + side * 0.34,
@@ -540,7 +546,7 @@ export function buildWorld(scene, o) {
             z + d / 2,
             w, h, d, color,
             side * (Math.random() - 0.5) * 0.08,
-            type, brand, productNames[type] || 'PRODUTO', side
+            type, brand, deptNames[type] || 'PRODUTO', side
           );
           z += Math.max(0.42, d + 0.16);
           index++;
@@ -562,6 +568,19 @@ export function buildWorld(scene, o) {
     pl2.position.x = x + 0.6; pl2.rotation.y = Math.PI / 2;
     scene.add(pl2);
   }
+
+  // Etiquetas de preço impressas, agrupadas em um único lote para preservar FPS.
+  const priceCanvas=cvs(256,128),pg=priceCanvas.getContext('2d');
+  pg.fillStyle='#f5f1e7';pg.fillRect(0,0,256,128);pg.fillStyle='#c92e2e';pg.fillRect(0,0,256,25);
+  pg.fillStyle='#fff';pg.font='bold 18px Arial';pg.textAlign='center';pg.fillText('OFERTA',128,19);
+  pg.fillStyle='#202326';pg.font='bold 48px Arial';pg.fillText('R$ 9,99',128,83);
+  pg.fillStyle='#555';pg.font='12px Arial';pg.fillText('PREÇO POR UNIDADE',128,111);
+  const priceGeo=new THREE.PlaneGeometry(.42,.19);
+  const priceMat=new THREE.MeshBasicMaterial({map:tex(priceCanvas,1,1,2),side:THREE.DoubleSide,toneMapped:false});
+  const priceMesh=new THREE.InstancedMesh(priceGeo,priceMat,priceTagPositions.length);
+  const priceMatrix=new THREE.Matrix4(),pricePos=new THREE.Vector3(),priceScale=new THREE.Vector3(1,1,1),priceQuat=new THREE.Quaternion();
+  priceTagPositions.forEach((p,i)=>{pricePos.set(p.x,p.y,p.z);priceQuat.setFromAxisAngle(new THREE.Vector3(0,1,0),p.side*Math.PI/2);priceMatrix.compose(pricePos,priceQuat,priceScale);priceMesh.setMatrixAt(i,priceMatrix);});
+  priceMesh.instanceMatrix.needsUpdate=true;priceMesh.frustumCulled=false;scene.add(priceMesh);
 
   const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'MASSAS', 'CONGELADOS', 'HIGIENE'];
   [-15, -10, -5, 0, 5, 10, 15].forEach((x, i) => gondola(x, -7.5, 4.5, categories[i]));
