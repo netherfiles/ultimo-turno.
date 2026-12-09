@@ -88,8 +88,8 @@ function labelTexture(text) {
 // ---------------------------------------------------------------- produtos
 class Products {
   constructor() { this.items = []; }
-  add(x, y, z, w, h, d, color, rotY, type = 'carton') {
-    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0, type });
+  add(x, y, z, w, h, d, color, rotY, type = 'carton', brand = 'Nestlé', productName = 'Produto') {
+    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0, type, brand, productName });
   }
   build(scene) {
     // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
@@ -167,6 +167,61 @@ class Products {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.frustumCulled = false;
       scene.add(mesh);
+    }
+    // Rótulos de marcas: uma textura por marca e um único lote instanciado por marca.
+    // Os painéis ficam voltados para os dois lados da gôndola, sem criar um draw call por produto.
+    const brandGroups = new Map();
+    for (const item of this.items) {
+      const brand = item.brand || 'Nestlé';
+      if (!brandGroups.has(brand)) brandGroups.set(brand, []);
+      brandGroups.get(brand).push(item);
+    }
+    const panelGeo = new THREE.PlaneGeometry(1, 1);
+    for (const [brand, items] of brandGroups) {
+      const brandCanvas = cvs(256, 256), g = brandCanvas.getContext('2d');
+      const brandStyles = {
+        'Nestlé':['#123c78','#ffffff'], 'Yoki':['#f2bd24','#243044'], 'Heinz':['#c91e32','#ffffff'],
+        'Knorr':['#176b3a','#ffffff'], '3 Corações':['#e5d9c5','#6c3025'],
+        'Coca-Cola':['#d71920','#ffffff'], 'Fanta':['#f07820','#ffffff'], 'Sprite':['#168b48','#ffffff'],
+        'Guaraná Antarctica':['#176b43','#ffffff'], 'Del Valle':['#e6a52b','#ffffff'],
+        'OMO':['#174f9b','#ffffff'], 'Ypê':['#f0cf22','#174f55'], 'Veja':['#e8e8e8','#d42c2c'],
+        'Ariel':['#075e9b','#ffffff'], 'Downy':['#713d91','#ffffff'],
+        'Danone':['#1769aa','#ffffff'], 'Itambé':['#164a91','#ffffff'], 'Président':['#c6a35a','#292929'],
+        'Qualy':['#e8b9c8','#742c4c'], 'Barilla':['#ed1c24','#ffffff'], 'Renata':['#f2c53d','#174c8c'],
+        'Adria':['#d9e8ef','#174b79'], 'Vitarella':['#f4c83e','#173f70'],
+        'Sadia':['#d71f36','#ffffff'], 'Seara':['#c92732','#ffffff'], 'Perdigão':['#d92c38','#ffffff'],
+        'McCain':['#d7a52b','#1c2e4b'], 'Nivea':['#073b83','#ffffff'], 'Dove':['#e9e4d8','#8d7549'],
+        'Rexona':['#0879a8','#ffffff'], 'Colgate':['#df2534','#ffffff'], 'Oral-B':['#164c9c','#ffffff']
+      };
+      const style = brandStyles[brand] || ['#344b60','#ffffff'];
+      g.fillStyle = style[0]; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 256, 34);
+      g.fillStyle = style[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = brand.length > 12 ? 'bold 29px Arial' : 'bold 40px Arial';
+      g.fillText(brand, 128, 104, 232);
+      g.fillStyle = 'rgba(255,255,255,.94)'; g.fillRect(18, 157, 220, 70);
+      g.fillStyle = '#20252b'; g.font = 'bold 21px Arial';
+      const sample = items[0].productName || 'PRODUTO';
+      g.fillText(sample.toUpperCase(), 128, 190, 204);
+      g.font = 'bold 13px Arial'; g.fillText('QUALIDADE • MERCADO CENTRAL', 128, 211, 210);
+      const brandMap = tex(brandCanvas, 1, 1, 2);
+      const labelMat = new THREE.MeshStandardMaterial({
+        map: brandMap, roughness: 0.72, metalness: 0,
+        polygonOffset: true, polygonOffsetFactor: -1
+      });
+      const labels = new THREE.InstancedMesh(panelGeo, labelMat, items.length);
+      items.forEach((it, i) => {
+        const side = it.x < 0 ? 1 : -1;
+        const faceRotation = side * Math.PI / 2 + it.rotY;
+        pos.set(it.x + side * (it.w * 0.505 + 0.006), it.y, it.z);
+        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), faceRotation);
+        scale.set(Math.max(0.12, it.w * 0.82), Math.max(0.10, it.h * 0.56), 1);
+        matrix.compose(pos, quat, scale);
+        labels.setMatrixAt(i, matrix);
+      });
+      labels.instanceMatrix.needsUpdate = true;
+      labels.frustumCulled = false;
+      scene.add(labels);
     }
     // Caps and simple front-facing brand panels are batched separately.
     const cartons = this.items.filter(it => ['carton', 'pouch', 'soap', 'tube'].includes(it.type));
@@ -445,13 +500,29 @@ export function buildWorld(scene, o) {
           };
           const [w,h,d] = dimensions[type] || dimensions.carton;
           const color = colors[(index + Math.floor(y * 5) + (side === 1 ? 2 : 0)) % colors.length];
+          const brandSets = {
+            MERCEARIA: ['Nestlé','Yoki','Heinz','Knorr','3 Corações'],
+            BEBIDAS: ['Coca-Cola','Fanta','Sprite','Guaraná Antarctica','Del Valle'],
+            LIMPEZA: ['OMO','Ypê','Veja','Ariel','Downy'],
+            LATICÍNIOS: ['Danone','Itambé','Président','Qualy','Nestlé'],
+            MASSAS: ['Barilla','Renata','Adria','Vitarella','Yoki'],
+            CONGELADOS: ['Sadia','Seara','Perdigão','McCain','Sadia'],
+            HIGIENE: ['Nivea','Dove','Rexona','Colgate','Oral-B']
+          };
+          const productNames = {
+            carton:'BISCOITO', pouch:'ALIMENTO', soap:'SABONETE', can:'LATA',
+            jar:'CONSERVA', bottle:'BEBIDA', detergent:'DETERGENTE', spray:'LIMPADOR',
+            bread:'PÃO', tube:'CREME', roll:'PAPEL', box:'CONGELADO',
+            milk:'LEITE', cheese:'QUEIJO', butter:'MANTEIGA', pasta:'MACARRÃO', yogurt:'IOGURTE'
+          };
+          const brand = (brandSets[category] || brandSets.MERCEARIA)[(index + Math.floor(y * 3) + (side === 1 ? 1 : 0)) % (brandSets[category] || brandSets.MERCEARIA).length];
           products.add(
             x + side * 0.34,
             y + 0.025 + h / 2,
             z + d / 2,
             w, h, d, color,
             side * (Math.random() - 0.5) * 0.08,
-            type
+            type, brand, productNames[type] || 'PRODUTO'
           );
           z += Math.max(0.42, d + 0.16);
           index++;
