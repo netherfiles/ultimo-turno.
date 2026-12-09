@@ -41,6 +41,39 @@ moon.position.set(-18, 26, 22);
 scene.add(moon);
 
 const world = buildWorld(scene, { quality: quality() });
+
+// CFTV: render targets pequenos para manter quatro câmeras ao vivo sem
+// multiplicar o custo gráfico quando o jogador está longe da sala.
+const cctvTargets = world.cctvFeeds.map((feed) => {
+  const target = new THREE.WebGLRenderTarget(256, 144, {
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat, depthBuffer: true
+  });
+  feed.screen.material = new THREE.MeshBasicMaterial({ map: target.texture, toneMapped: false });
+  return target;
+});
+let cctvView = null;
+let cctvFrame = 0;
+const cctvRoom = new THREE.Vector3(-9.2, 0, -12.2);
+function updateCCTVFeeds() {
+  if (mode !== 'play' || player.pos.distanceToSquared(cctvRoom) > 196) return;
+  if (++cctvFrame % 6 !== 0) return;
+  const screens = world.cctvFeeds.map(feed => feed.screen);
+  const wasVisible = screens.map(screen => screen.visible);
+  const shadowAuto = renderer.shadowMap.autoUpdate;
+  try {
+    screens.forEach(screen => { screen.visible = false; });
+    renderer.shadowMap.autoUpdate = false;
+    world.cctvFeeds.forEach((feed, i) => {
+      renderer.setRenderTarget(cctvTargets[i]);
+      renderer.render(scene, feed.camera);
+    });
+  } finally {
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = shadowAuto;
+    screens.forEach((screen, i) => { screen.visible = wasVisible[i]; });
+  }
+}
 const audio = new AudioEngine(settings);
 const hud = new HUD();
 const player = new Player(camera, world, settings, audio);
@@ -185,6 +218,7 @@ document.addEventListener('mousemove', (e) => {
 });
 
 function doInteract() {
+  if (cctvView) { cctvView = null; hud.toast('Você saiu do monitoramento.', 2); return; }
   if (noteOpen) { closeNote(); return; }
   if (mode !== 'play') return;
   if (player.hidden) { leaveHide(); return; }
@@ -197,14 +231,18 @@ function doInteract() {
 }
 
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyE' && mode === 'play' && !noteOpen) {
+  if (e.code === 'KeyE' && mode === 'play' && cctvView) {
+    cctvView = null;
+    hud.toast('Você saiu do monitoramento.', 2);
+  } else if (e.code === 'KeyE' && mode === 'play' && !noteOpen) {
     doInteract();
   } else if (e.code === 'KeyE' && noteOpen) {
     closeNote();
   }
   if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }
   if (e.code === 'Escape') {
-    if (noteOpen) closeNote();
+    if (cctvView) cctvView = null;
+    else if (noteOpen) closeNote();
     else if (mode === 'play') pause();
   }
 });
@@ -458,9 +496,14 @@ function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
   if (mode === 'play') {
-    player.update(dt);
+    if (!cctvView) {
+      player.update(dt);
+      interaction.update();
+    } else {
+      hud.prompt(null);
+    }
     world.update(dt, camera.position);
-    interaction.update();
+    updateCCTVFeeds();
     hud.update(dt, player);
     hud.setFlash(player.flashOn);
     if (touch.enabled) touch.flashState(player.flashOn);
@@ -478,7 +521,7 @@ function tick() {
     world.update(dt * 0.3, camera.position);
   }
 
-  renderer.render(scene, camera);
+  renderer.render(scene, cctvView ? cctvView.camera : camera);
   frames++;
   if (frames === 5) window.__UT_READY__ = true;
 }
