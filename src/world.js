@@ -267,11 +267,14 @@ class Products {
       });
       const labels = new THREE.InstancedMesh(panelGeo, labelMat, items.length);
       items.forEach((it, i) => {
+        // A frente das geometrias de embalagem está no eixo Z local.
+        // Posiciona o rótulo sobre essa face e gira junto com o produto.
         const side = it.faceSide || 1;
-        const faceRotation = side * Math.PI / 2 + it.rotY;
-        pos.set(it.x + side * (it.w * 0.505 + 0.008), it.y, it.z);
-        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), faceRotation);
-        scale.set(Math.max(0.12, it.d * 0.84), Math.max(0.10, it.h * 0.76), 1);
+        const offset = side * (it.d * 0.5 + 0.003);
+        const sin = Math.sin(it.rotY || 0), cos = Math.cos(it.rotY || 0);
+        pos.set(it.x + sin * offset, it.y, it.z + cos * offset);
+        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (it.rotY || 0) + (side < 0 ? Math.PI : 0));
+        scale.set(Math.max(0.12, it.w * 0.84), Math.max(0.10, it.h * 0.76), 1);
         matrix.compose(pos, quat, scale);
         labels.setMatrixAt(i, matrix);
       });
