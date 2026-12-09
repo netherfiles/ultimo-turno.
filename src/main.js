@@ -70,7 +70,9 @@ const TASKS = [
 ];
 const END_TEXT = 'Fase 1 concluída. O turno começou — mas a loja não quer que você saia.';
 let step = 0;
-const inventory=[];\nhud.setInventory(inventory);\nconst done = Object.create(null);
+const inventory=[];
+hud.setInventory(inventory);
+const done = Object.create(null);
 
 // O objetivo mostra sempre a primeira tarefa ainda pendente, mesmo que
 // o jogador resolva outra antes. Assim a ordem nunca fica confusa.
@@ -350,7 +352,9 @@ function endGame() {
   document.getElementById('caught').classList.add('on');
 }
 
-function restart() {\n  inventory.splice(0);hud.setInventory(inventory);\n  document.getElementById('caught').classList.remove('on');
+function restart() {
+  inventory.splice(0);hud.setInventory(inventory);
+  document.getElementById('caught').classList.remove('on');
   player.reset();
   monster.reset();
   hud.setDanger(0);
@@ -365,7 +369,9 @@ document.getElementById('cMenu').addEventListener('click', () => {
   document.getElementById('menu').classList.remove('hide');
   hud.show(false);
   hud.setDanger(0);
-  inventory.splice(0);hud.setInventory(inventory);\n  player.reset();\n  monster.deactivate();
+  inventory.splice(0);hud.setInventory(inventory);
+  player.reset();
+  monster.deactivate();
   monster.reset();
   mode = 'menu';
   started = false;
