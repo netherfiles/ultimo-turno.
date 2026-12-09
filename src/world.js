@@ -221,36 +221,36 @@ class Products {
         fill('#f5ca48');g.beginPath();g.moveTo(-78,42);g.lineTo(68,42);g.lineTo(68,-35);g.closePath();g.fill();stroke('#d39a2b',5);g.stroke();
         ellipse(-18,15,12,10,'#fff0a5');ellipse(28,-7,10,9,'#fff0a5');ellipse(39,27,7,7,'#fff0a5');
       } else if(type==='butter'){
-        fill('#f5d96b');g.beginPath();g.roundRect(-76,-37,152,75,12);g.fill();stroke('#d7ad3e',4);g.stroke();
+        fill('#f5d96b');roundedRect(-76,-37,152,75,12);g.fill();stroke('#d7ad3e',4);g.stroke();
         line(-61,-17,61,-17,'#fff2b5',5);line(-61,20,61,20,'#fff2b5',5);
       } else if(type==='yogurt'){
         fill('#fff8e9');g.beginPath();g.moveTo(-54,-40);g.lineTo(54,-40);g.lineTo(39,48);g.lineTo(-39,48);g.closePath();g.fill();stroke('#c8bba5',4);g.stroke();
         fill('#e85b72');g.beginPath();g.ellipse(0,-40,56,12,0,0,Math.PI*2);g.fill();
         ellipse(-18,2,13,13,'#d94b62');ellipse(13,12,12,12,'#d94b62');
       } else if(type==='pasta'){
-        fill('#f4d98a');g.beginPath();g.roundRect(-68,-45,136,90,12);g.fill();stroke('#c49a43',4);g.stroke();
+        fill('#f4d98a');roundedRect(-68,-45,136,90,12);g.fill();stroke('#c49a43',4);g.stroke();
         for(let i=0;i<8;i++)line(-43+i*12,-25,-43+i*12,27,'#d5a84f',4);
         fill('#fff4d1');g.fillRect(-62,-43,124,12);
       } else if(type==='detergent'||type==='spray'){
         fill(type==='spray'?'#75c9d8':'#8fd3c1');g.beginPath();g.moveTo(-45,43);g.lineTo(-48,-23);g.quadraticCurveTo(-48,-43,-23,-43);g.lineTo(-8,-58);g.lineTo(27,-58);g.lineTo(30,-38);g.quadraticCurveTo(52,-31,49,-8);g.lineTo(43,43);g.closePath();g.fill();stroke('#287f88',5);g.stroke();
         if(type==='spray'){line(12,-52,47,-66,'#ffffff',9);line(44,-66,58,-57,'#ffffff',7);}
-        else {fill('#eaf6e9');g.beginPath();g.roundRect(-17,-26,42,37,8);g.fill();}
+        else {fill('#eaf6e9');roundedRect(-17,-26,42,37,8);g.fill();}
       } else if(type==='bottle'||type==='milk'){
         fill(type==='bottle'?'#efc85b':'#e8f4f7');g.beginPath();g.moveTo(-42,48);g.lineTo(-42,-10);g.quadraticCurveTo(-42,-32,-20,-38);g.lineTo(-12,-59);g.lineTo(12,-59);g.lineTo(20,-38);g.quadraticCurveTo(42,-32,42,-10);g.lineTo(42,48);g.closePath();g.fill();stroke('#ffffff',5);g.stroke();
         line(-28,3,28,3,'#ffffff',7);
       } else if(type==='can'||type==='jar'){
-        fill(type==='can'?'#e8d17b':'#df8b4e');g.beginPath();g.roundRect(-55,-47,110,94,14);g.fill();stroke('#ffffff',5);g.stroke();
+        fill(type==='can'?'#e8d17b':'#df8b4e');roundedRect(-55,-47,110,94,14);g.fill();stroke('#ffffff',5);g.stroke();
         if(type==='can'){ellipse(0,-46,54,10,'#d9dce0');ellipse(0,46,54,10,'#bfc4c8');}
         else {line(-42,-28,42,-28,'#fff0d2',5);}
         ellipse(-17,0,14,17,type==='can'?'#4d9b59':'#a9c56a');ellipse(18,8,14,16,type==='can'?'#e4b94b':'#c84b3c');
       } else if(type==='soap'||type==='tube'){
-        fill(type==='soap'?'#f0d8d0':'#f5f1e5');g.beginPath();g.roundRect(-60,-39,120,78,20);g.fill();stroke('#d3b8aa',4);g.stroke();
+        fill(type==='soap'?'#f0d8d0':'#f5f1e5');roundedRect(-60,-39,120,78,20);g.fill();stroke('#d3b8aa',4);g.stroke();
         ellipse(0,0,22,22,type==='soap'?'#d89aa3':'#8bc8d6');
       } else if(type==='bread'){
         fill('#d69a53');g.beginPath();g.moveTo(-65,36);g.lineTo(-65,-3);g.quadraticCurveTo(-65,-51,0,-51);g.quadraticCurveTo(65,-51,65,-3);g.lineTo(65,36);g.closePath();g.fill();stroke('#9e6735',5);g.stroke();
         for(let i=-2;i<=2;i++)line(i*18,-24,i*18+8,4,'#f4d49b',5);
       } else {
-        fill(type==='roll'?'#f0e6d4':'#e6b86a');g.beginPath();g.roundRect(-62,-43,124,86,13);g.fill();stroke('#ffffff',5);g.stroke();
+        fill(type==='roll'?'#f0e6d4':'#e6b86a');roundedRect(-62,-43,124,86,13);g.fill();stroke('#ffffff',5);g.stroke();
         if(type==='roll'){ellipse(0,0,28,28,'#b9a58a');ellipse(0,0,13,13,'#f5eee1');}
         else {ellipse(-20,0,13,13,'#d66b43');ellipse(18,0,13,13,'#4d8b55');}
       }
