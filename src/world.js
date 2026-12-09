@@ -87,9 +87,9 @@ function labelTexture(text) {
 
 // ---------------------------------------------------------------- produtos
 class Products {
-  constructor() { this.items = []; }
+  constructor() { this.items = []; this.nextId = 1; }
   add(x, y, z, w, h, d, color, rotY, type = 'carton', brand = 'Nestlé', productName = 'Produto', faceSide = 1) {
-    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0, type, brand, productName, faceSide });
+    this.items.push({ id:this.nextId++, x, y, z, w, h, d, color, rotY: rotY || 0, type, brand, productName, faceSide, price:(3.49 + (this.nextId % 17) * 1.37).toFixed(2) });
   }
   build(scene) {
     // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
@@ -1030,7 +1030,7 @@ export function buildWorld(scene, o) {
     }
   }
 
-  products.build(scene);
+  products.build(scene, interactables);
 
   // ------------------------------------------------- poeira
   let dust = null;
