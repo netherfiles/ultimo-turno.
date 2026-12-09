@@ -44,6 +44,50 @@ export class Player {
     this.flashTarget = new THREE.Object3D();
     this.flashOn = false;
     this.flash.intensity = 0;
+    // Mãos em primeira pessoa: geometria orgânica suave com textura de pele.
+    this.handRig = new THREE.Group();
+    this.camera.add(this.handRig);
+    const skinCanvas=document.createElement('canvas'); skinCanvas.width=128; skinCanvas.height=128;
+    const skinCtx=skinCanvas.getContext('2d');
+    skinCtx.fillStyle='#bd896d'; skinCtx.fillRect(0,0,128,128);
+    for(let i=0;i<900;i++){const x=Math.random()*128,y=Math.random()*128,a=.025+Math.random()*.09;skinCtx.fillStyle=Math.random()>.5?'rgba(255,220,190,'+a+')':'rgba(65,32,25,'+a+')';skinCtx.fillRect(x,y,1.2,1.2);}
+    const skinTexture=new THREE.CanvasTexture(skinCanvas); skinTexture.colorSpace=THREE.SRGBColorSpace;
+    const skin=new THREE.MeshStandardMaterial({map:skinTexture,color:0xffffff,roughness:.68});
+    const nail=new THREE.MeshStandardMaterial({color:0xd5b5a4,roughness:.42});
+    const makeHand=(side)=>{
+      const group=new THREE.Group(); group.position.set(side*.37,-.34,-.68);
+      group.rotation.z=side*.10; this.handRig.add(group);
+      const ellipsoid=(parent,pos,scale,mat)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mat);m.position.set(...pos);m.scale.set(...scale);m.castShadow=false;parent.add(m);return m;};
+      // Punho e palma com transição arredondada para os dedos.
+      const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.064,.23,5,12),skin);
+      forearm.position.set(0,-.17,.11); forearm.rotation.x=-.18; group.add(forearm);
+      ellipsoid(group,[0,-.005,-.035],[.105,.135,.052],skin);
+      // Quatro dedos com falanges articuladas e unhas discretas.
+      const lengths=[.105,.125,.12,.098], offsets=[-.069,-.023,.025,.069];
+      for(let i=0;i<4;i++){
+        const x=offsets[i], len=lengths[i];
+        ellipsoid(group,[x,-.105,-.055],[.022,.052,.025],skin);
+        ellipsoid(group,[x,-.165,-.062],[.019,.035,.022],skin);
+        ellipsoid(group,[x,-.197,-.065],[.016,.018,.009],nail);
+      }
+      // Polegar em ângulo, com volume e articulação próprios.
+      const thumb=ellipsoid(group,[side*.105,-.045,-.025],[.031,.073,.032],skin);
+      thumb.rotation.z=side*.62;
+      ellipsoid(group,[side*.135,-.105,-.05],[.025,.045,.025],skin).rotation.z=side*.55;
+      const flashlight=new THREE.Group();
+      const body=new THREE.Mesh(new THREE.CylinderGeometry(.027,.034,.24,20),new THREE.MeshStandardMaterial({color:0x20282d,roughness:.3,metalness:.78}));
+      body.rotation.x=Math.PI/2; flashlight.add(body);
+      const bezel=new THREE.Mesh(new THREE.CylinderGeometry(.047,.04,.045,24),new THREE.MeshStandardMaterial({color:0x8e999d,roughness:.24,metalness:.85}));
+      bezel.rotation.x=Math.PI/2; bezel.position.z=-.13; flashlight.add(bezel);
+      const lens=new THREE.Mesh(new THREE.CircleGeometry(.033,24),new THREE.MeshBasicMaterial({color:0xd9f0ff}));
+      lens.position.z=-.155; flashlight.add(lens);
+      flashlight.position.set(side*.01,-.06,-.17); flashlight.rotation.x=.12; group.add(flashlight);
+      return {group,flashlight};
+    };
+    this.leftHand=makeHand(-1);
+    this.rightHand=makeHand(1);
+    this.handRig.renderOrder=3;
+
 
     this._onKeyDown = (e) => {
       this.keys[e.code] = true;
@@ -119,6 +163,9 @@ export class Player {
       this.vel.set(0, 0, 0);
       this.camera.position.set(this.hideSpot.x, this.hideSpot.y + 1.52, this.hideSpot.z);
       this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.leftHand.group.visible=!this.flashOn;
+    this.rightHand.group.visible=true;
+    this.rightHand.flashlight.visible=this.flashOn;
       this.flash.intensity += (0 - this.flash.intensity) * Math.min(1, dt * 12);
       return;
     }
@@ -179,7 +226,8 @@ export class Player {
     const bobY = Math.sin(this.bob) * bobAmt;
     const bobX = Math.cos(this.bob * 0.5) * bobAmt * 0.5;
 
-    this.camera.position.set(this.pos.x + bobX * Math.cos(this.yaw), this.pos.y + this.eye + bobY, this.pos.z - bobX * Math.sin(this.yaw));
+    this.handRig.visible=true;
+        this.camera.position.set(this.pos.x + bobX * Math.cos(this.yaw), this.pos.y + this.eye + bobY, this.pos.z - bobX * Math.sin(this.yaw));
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
 
     this.flash.intensity += ((this.flashOn ? 13 : 0) - this.flash.intensity) * Math.min(1, dt * 12);
@@ -223,5 +271,8 @@ export class Player {
     this.toggleCrouch = false;
     this.eye = EYE_STAND;
     this.camera.position.set(this.pos.x, this.pos.y + this.eye, this.pos.z);
+    this.handRig.visible=true;
+    this.leftHand.group.visible=!this.flashOn;
+    this.rightHand.flashlight.visible=this.flashOn;
   }
 }
