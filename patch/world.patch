@@ -1,0 +1,284 @@
+--- a/src/world.js
++++ b/src/world.js
+@@ -315,6 +315,8 @@
+ 
+ export function buildWorld(scene, o) {
+   const quality = o.quality;
++  const touch = !!o.touch;
++  const shadowsOn = !!quality.shadows && (!touch || !!quality.shadowTouch);
+   const colliders = [];
+   const interactables = [];
+   const doors = [];
+@@ -474,6 +476,7 @@
+   solid(0.16, 6.5, 0.16, darkMetal, 13, 3.25, 23, false);
+   const lotLamp = light(13, 6.2, 23, 0xffd9a0, 22, 26);
+   lotLamp.castShadow = false;
++  lotLamp.userData.priority = 1;
+ 
+   // ------------------------------------------------- luminárias
+   const lampGeo = new THREE.BoxGeometry(3.4, 0.1, 0.6);
+@@ -494,9 +497,12 @@
+   const roomLights = [];
+   lightSpots.forEach(([x, z]) => {
+     const l = light(x, 4.1, z, 0xeaf2ff, 26, 15);
+-    l.castShadow = quality.shadows && x === 0;
++    l.userData.priority = 3;
++    // Sombra de luz pontual renderiza o cenário seis vezes por quadro.
++    // Só o perfil alto paga esse custo.
++    l.castShadow = shadowsOn && !!quality.pointShadow && x === 0;
+     if (l.castShadow) {
+-      l.shadow.mapSize.set(512, 512);
++      l.shadow.mapSize.set(touch ? 512 : 1024, touch ? 512 : 1024);
+       l.shadow.bias = -0.002;
+     }
+     lamps.push({ mesh: null, light: l, base: 26, z });
+@@ -899,6 +905,7 @@
+   // luz das salas
+   rooms.forEach(r => {
+     const l = light((r.x0 + r.x1) / 2, 3.4, -12.4, 0xe6edf4, 12, 8);
++    l.userData.priority = 2;
+     roomLights.push(l);
+   });
+ 
+@@ -989,10 +996,11 @@
+       const bag=new THREE.Mesh(new THREE.BoxGeometry(.26,.27,.25),bagMat);
+       bag.position.set(.04,.83,.12); g.add(bag);
+     }
++    g.rotation.order='YXZ';
+     scene.add(g);
+     const collider={x0:x-.42,x1:x+.42,z0:z-.62,z1:z+.62,h:1.15,active:true};
+     colliders.push(collider);
+-    const record={group:g,collider,interactable};
++    const record={group:g,collider,interactable,hit:null};
+     carts.push(record);
+     if(interactable){
+       const hit=new THREE.Mesh(new THREE.BoxGeometry(.86,1.05,1.12),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false,side:THREE.DoubleSide}));
+@@ -1000,8 +1008,35 @@
+       hit.position.set(0,1.43,0); g.add(hit);
+       hit.userData.interact={id:'cart:'+ (carts.length-1),label:'Segurar carrinho'};
+       interactables.push(hit);
++      record.hit=hit;
+     }
+   }
++
++  // Mão e antebraço procedurais presos à alça (lado local -Z do carrinho).
++  // O glTF em assets/models/hands é estático, sem esqueleto, e soma ~17 MB de
++  // texturas: não compensa no celular. Uma luva escura resolve o encaixe.
++  const gloveMat=new THREE.MeshStandardMaterial({color:0x6a7370,roughness:.85,metalness:.03});
++  const sleeveMat=new THREE.MeshStandardMaterial({color:0x1f2c31,roughness:.92,metalness:.02});
++  const carryHand=new THREE.Group();
++  carryHand.visible=false;
++  {
++    const hx=-0.16; // mão direita: no espaço local do carrinho, +X é a esquerda
++    const palm=new THREE.Mesh(new THREE.BoxGeometry(.1,.13,.09),gloveMat);
++    palm.position.set(hx,1.078,-.617);
++    const fingers=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,.075),gloveMat);
++    fingers.position.set(hx,1.032,-.566);
++    const thumb=new THREE.Mesh(new THREE.BoxGeometry(.034,.058,.055),gloveMat);
++    thumb.position.set(hx,1.126,-.596);
++    const a=new THREE.Vector3(hx-.01,1.05,-.64), b=new THREE.Vector3(hx-.07,.74,-.9);
++    const delta=new THREE.Vector3().subVectors(b,a);
++    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.041,.036,delta.length(),8),gloveMat);
++    arm.position.copy(a).add(b).multiplyScalar(.5);
++    arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize());
++    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.09,8),sleeveMat);
++    cuff.position.copy(b);
++    cuff.quaternion.copy(arm.quaternion);
++    for(const mesh of [palm,fingers,thumb,arm,cuff]){mesh.castShadow=false;mesh.receiveShadow=false;carryHand.add(mesh);}
++  }
+   // Os quatro carrinhos da entrada e o carrinho do corredor podem ser pegos.
+   cart(-5.4, 12.9, 0.12, true, true);
+   cart(-6.2, 13.4, 0.22, true, true);
+@@ -1218,9 +1253,40 @@
+     scene.add(dust);
+   }
+ 
++  // ------------------------------------------------- carrinho na mão
++  let cartPrevYaw = 0, cartRoll = 0, cartYaw = 0, cartHasPrev = false;
++
++  // Testa a área da cesta (três pontos no comprimento) contra paredes e móveis.
++  function cartBlocked(x, z, yaw) {
++    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
++    // Do vão atrás da alça (perto do jogador) até a frente da cesta.
++    const offs = [-0.85, -0.4, 0.05, 0.5];
++    for (let o = 0; o < offs.length; o++) {
++      const px = x + fx * offs[o], pz = z + fz * offs[o];
++      for (let i = 0; i < colliders.length; i++) {
++        const c = colliders[i];
++        if (c.active === false) continue;
++        if (px > c.x0 - 0.3 && px < c.x1 + 0.3 && pz > c.z0 - 0.3 && pz < c.z1 + 0.3) return true;
++      }
++    }
++    return false;
++  }
++
++  // ------------------------------------------------- qualidade em tempo real
++  // Mostra só as luzes mais importantes do perfil. As lâmpadas emissivas
++  // continuam visíveis, então o mercado não fica às escuras.
++  function applyQuality(q) {
++    const max = Math.max(2, q.lights | 0);
++    const ordered = lights.slice().sort((a, b) => (b.userData.priority || 0) - (a.userData.priority || 0));
++    ordered.forEach((l, i) => { l.visible = i < max; });
++    if (dust) dust.visible = q.dust > 0;
++  }
++  applyQuality(quality);
++
+   // ------------------------------------------------- atualização
+   const tmp = new THREE.Vector3();
+   let t = 0;
++  let dustTick = 0;
+ 
+   function update(dt, camPos) {
+     t += dt;
+@@ -1264,13 +1330,17 @@
+       if (l.light) l.light.intensity = on ? l.base : 2;
+     }
+ 
+-    if (dust) {
+-      const p = dust.geometry.attributes.position;
+-      for (let i = 0; i < p.count; i += 3) {
+-        p.setY(i, p.getY(i) + Math.sin(t * 0.4 + i) * 0.0006 + 0.0004);
+-        if (p.getY(i) > 4.6) p.setY(i, 0.1);
++    if (dust && dust.visible) {
++      // Poeira é só atmosfera: atualiza em quadro alternado para poupar CPU.
++      dustTick = (dustTick + 1) % 2;
++      if (dustTick === 0) {
++        const p = dust.geometry.attributes.position;
++        for (let i = 0; i < p.count; i += 3) {
++          p.setY(i, p.getY(i) + Math.sin(t * 0.4 + i) * 0.0006 + 0.0004);
++          if (p.getY(i) > 4.6) p.setY(i, 0.1);
++        }
++        p.needsUpdate = true;
+       }
+-      p.needsUpdate = true;
+     }
+ 
+     for (const l of roomLights) {
+@@ -1294,7 +1364,7 @@
+ 
+   return {
+     colliders, interactables, doors, autoDoors, lamps, lights, roomLights,
+-    cctvFeeds, update, setLightsOff, toggleRoomLights, doorByRoom,
++    cctvFeeds, update, setLightsOff, toggleRoomLights, applyQuality, doorByRoom,
+     startCarryCart(index) {
+       const item=carts[index];
+       if(!item || !item.interactable) return false;
+@@ -1302,38 +1372,97 @@
+       if(carts.some(c=>c.carried)) return false;
+       item.carried=true;
+       item.collider.active=false;
++      if(item.hit) { item.hit.visible=false; item.hit.userData.interact.disabled=true; }
++      item.group.add(carryHand);
++      carryHand.visible=true;
++      cartHasPrev=false;
+       return true;
+     },
+-    dropCarriedCart() {
++    dropCarriedCart(player) {
+       const item=carts.find(c=>c.carried);
+       if(!item) return false;
+       item.carried=false;
+-      const p=item.group.position;
+-      item.collider.x0=p.x-.42;item.collider.x1=p.x+.42;
+-      item.collider.z0=p.z-.62;item.collider.z1=p.z+.62;
++      const baseYaw=player?player.yaw:item.group.rotation.y-Math.PI;
++      // Cai à frente dos pés. A distância mínima mantém o colisor fora do
++      // jogador (0,62 m + raio 0,34), para ele não ficar preso no carrinho.
++      let yaw=baseYaw;
++      let px=item.group.position.x, pz=item.group.position.z;
++      if(player){
++        let found=false;
++        // Testa a frente e, se estiver bloqueado, lados a 30°/60°/90°.
++        for(const ang of [0,0.52,-0.52,1.05,-1.05,1.57,-1.57]){
++          yaw=baseYaw+ang;
++          const fx=-Math.sin(yaw), fz=-Math.cos(yaw);
++          for(let dist=1.35;dist>=1.0;dist-=0.07){
++            const tx=player.pos.x+fx*dist, tz=player.pos.z+fz*dist;
++            if(!cartBlocked(tx,tz,yaw)){ px=tx; pz=tz; found=true; break; }
++          }
++          if(found) break;
++        }
++        if(!found){
++          yaw=baseYaw;
++          px=player.pos.x-Math.sin(yaw)*1.0;
++          pz=player.pos.z-Math.cos(yaw)*1.0;
++        }
++      }
++      item.group.visible=true;
++      item.group.position.set(px,0,pz);
++      item.group.rotation.set(0,yaw+Math.PI,0);
++      item.group.updateMatrix();
++      item.group.updateMatrixWorld(true);
++      item.group.remove(carryHand);
++      carryHand.visible=false;
++      if(item.hit) { item.hit.visible=true; item.hit.userData.interact.disabled=false; }
++      item.collider.x0=px-.42;item.collider.x1=px+.42;
++      item.collider.z0=pz-.62;item.collider.z1=pz+.62;
+       item.collider.active=true;
+       return true;
+     },
+-    updateCarriedCart(playerPos,camera) {
++    updateCarriedCart(player, dt) {
+       const item=carts.find(c=>c.carried);
+-      if(!item || !camera) return;
+-      // Usa somente a direção horizontal da câmera e ancora o carrinho
+-      // pela posição real do jogador. A cesta fica adiante; a alça,
+-      // que está no lado local -Z do modelo, fica voltada ao jogador.
+-      const forward=new THREE.Vector3();
+-      camera.getWorldDirection(forward);
+-      forward.y=0;
+-      if(forward.lengthSq()<0.0001) forward.set(0,0,-1);
+-      forward.normalize();
+-      const distance=2.45;
+-      const x=playerPos.x+forward.x*distance;
+-      const z=playerPos.z+forward.z*distance;
+-      item.group.position.set(x,0,z);
+-      item.group.rotation.y=Math.atan2(forward.x,forward.z);
++      if(!item || !player) return;
++      if(player.hidden){ item.group.visible=false; return; }
++      item.group.visible=true;
++      dt=dt>0?dt:1/60;
++      // A direção do carrinho acompanha o giro com um atraso curto, o que
++      // dá peso ao objeto em vez de colá-lo na câmera.
++      if(!cartHasPrev) cartYaw=player.yaw;
++      const turn=Math.atan2(Math.sin(player.yaw-cartYaw),Math.cos(player.yaw-cartYaw));
++      cartYaw+=turn*Math.min(1,dt*16);
++      const yaw=cartYaw;
++      const fx=-Math.sin(yaw), fz=-Math.cos(yaw);
++      const rx=-fz, rz=fx;                    // direita do jogador
++      // A altura vem da mão (0,30 m abaixo da câmera), não do chão: assim a
++      // alça fica na mão e o carrinho aparece na parte de baixo da tela.
++      const baseY=player.pos.y+player.eye-1.38;
++      const moving=player.moving?1:0;
++      const amp=(player.sprinting?.03:player.crouching?.008:.018)*moving;
++      const bobY=Math.sin(player.bob)*amp;
++      const sway=Math.cos(player.bob*.5)*.01*moving;
++      // Em retrato o campo horizontal é estreito: a alça fica quase centrada
++      // e a mão (16 cm à direita no modelo) aparece à direita da tela.
++      const side=.02+sway;
++      let dist=1.47;
++      let px=player.pos.x+fx*dist+rx*side;
++      let pz=player.pos.z+fz*dist+rz*side;
++      // Se a cesta encostar em parede ou móvel, puxa o carrinho para perto.
++      // O limite mantém a mão visível: mais perto que isso ela entra na câmera.
++      let guard=0;
++      while(dist>0.95 && cartBlocked(px,pz,yaw) && guard++<8){
++        dist-=.05;
++        px=player.pos.x+fx*dist+rx*side;
++        pz=player.pos.z+fz*dist+rz*side;
++      }
++      // Inclinação suave ao virar, com retorno amortecido.
++      cartHasPrev=true;
++      const targetRoll=Math.max(-.07,Math.min(.07,-turn/dt*.012));
++      cartRoll+=(targetRoll-cartRoll)*Math.min(1,dt*9);
++      item.group.position.set(px,Math.max(0,baseY+bobY),pz);
++      item.group.rotation.set(0,yaw+Math.PI,cartRoll,'YXZ');
+       item.group.updateMatrix();
+       item.group.updateMatrixWorld(true);
+-      item.collider.x0=x-.48;item.collider.x1=x+.48;
+-      item.collider.z0=z-.66;item.collider.z1=z+.66;
++      item.collider.x0=px-.48;item.collider.x1=px+.48;
++      item.collider.z0=pz-.66;item.collider.z1=pz+.66;
+     },
+     hasCarriedCart() { return carts.some(c=>c.carried); },
+     setProductVisible(item, visible, position) {
