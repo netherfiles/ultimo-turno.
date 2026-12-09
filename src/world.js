@@ -91,7 +91,7 @@ class Products {
   add(x, y, z, w, h, d, color, rotY, type = 'carton', brand = 'Nestlé', productName = 'Produto', faceSide = 1) {
     this.items.push({ id:this.nextId++, x, y, z, w, h, d, color, rotY: rotY || 0, type, brand, productName, faceSide, price:(3.49 + (this.nextId % 17) * 1.37).toFixed(2) });
   }
-  build(scene) {
+  build(scene, interactables) {
     // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
     const packageShape=(pts,depth=.72,bevel=.035)=>{const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:6});g.translate(0,0,-depth/2);return g;};
     const box = packageShape([[-.46,-.5],[.46,-.5],[.46,.5],[-.46,.5]],.72,.045);
@@ -175,6 +175,7 @@ class Products {
       mesh.userData.productItems=items;
       items.forEach((it,i)=>{it.mesh=mesh;it.instanceId=i;});
       scene.add(mesh);
+      if(interactables)interactables.push(mesh);
       if (typeof this.onBatch==='function') this.onBatch(mesh,items);
     }
     // Rótulos de marcas: uma textura por marca e um único lote instanciado por marca.
