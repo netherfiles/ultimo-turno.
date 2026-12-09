@@ -24,11 +24,22 @@ export class HUD {
     this._acc = 0;
     this._toastT = 0;
     this._prompt = null;
+    this.inventoryEl=document.getElementById('inventory');
   }
 
   show(v) { this.el.hud.classList.toggle('on', v); }
 
   setObjective(text) { this.el.obj.textContent = text; }
+  setInventory(items) {
+    if(!this.inventoryEl)return;
+    this.inventoryEl.innerHTML='';
+    for(let i=0;i<7;i++){
+      const slot=document.createElement('div');slot.className='invslot'+(items[i]?' filled':'');
+      slot.innerHTML='<b>'+(i+1)+'</b><span>'+(items[i]?items[i].brand+'<small>'+items[i].productName+'</small>':'Vazio')+'</span>';
+      this.inventoryEl.appendChild(slot);
+    }
+    this.inventoryEl.setAttribute('aria-label','Inventário '+items.length+' de 7 itens');
+  }
 
   setName(name) { this.playerName = name; }
 

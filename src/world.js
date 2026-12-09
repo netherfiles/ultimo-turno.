@@ -93,7 +93,10 @@ class Products {
   }
   build(scene) {
     // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
-    const box = new THREE.BoxGeometry(1, 1, 1);
+    const packageShape=(pts,depth=.72,bevel=.035)=>{const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:bevel,bevelThickness:bevel,curveSegments:6});g.translate(0,0,-depth/2);return g;};
+    const box = packageShape([[-.46,-.5],[.46,-.5],[.46,.5],[-.46,.5]],.72,.045);
+    const pouch = packageShape([[-.42,-.5],[.42,-.5],[.46,.28],[.32,.5],[-.32,.5],[-.46,.28]],.36,.055);
+    const soap = packageShape([[-.42,-.34],[-.32,-.48],[.32,-.48],[.42,-.34],[.42,.34],[.32,.48],[-.32,.48],[-.42,.34]],.55,.075);
     const can = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
     const jar = new THREE.CylinderGeometry(0.46, 0.5, 1, 12);
     const bottle = new THREE.LatheGeometry([
@@ -139,21 +142,23 @@ class Products {
       bevelSize:0.07, bevelThickness:0.07, curveSegments:4
     });
     butter.translate(0,0,-0.36);
-    const pasta = new THREE.CapsuleGeometry(0.24,0.5,3,8);
+    const pasta = packageShape([[-.42,-.5],[.42,-.5],[.48,.24],[.32,.5],[-.32,.5],[-.48,.24]],.24,.035);
     const yogurt = new THREE.CylinderGeometry(0.42,0.32,0.72,16);
-    const geometries = { carton: box, pouch: box, soap: box, can, jar, bottle, detergent, spray: bottle, bread, tube, roll, milk, cheese, butter, pasta, yogurt };
+    const geometries = { carton: box, pouch, soap, can, jar, bottle, detergent, spray: bottle, bread, tube, roll, milk, cheese, butter, pasta, yogurt, box };
     const groups = new Map();
     for (const item of this.items) {
       const type = geometries[item.type] ? item.type : 'carton';
-      if (!groups.has(type)) groups.set(type, []);
-      groups.get(type).push(item);
+      const key = [type,item.brand,item.productName].join('|');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
     }
-    const material = new THREE.MeshStandardMaterial({ roughness: 0.52, metalness: 0.02 });
+    const material = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
     const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion();
     const pos = new THREE.Vector3(), scale = new THREE.Vector3(), color = new THREE.Color();
-    for (const [type, items] of groups) {
+    for (const [key, items] of groups) {
+      const type=items[0].type;
       const mesh = new THREE.InstancedMesh(geometries[type], material.clone(), items.length);
-      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       items.forEach((it, i) => {
         pos.set(it.x, it.y, it.z);
         quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.rotY);
@@ -166,18 +171,24 @@ class Products {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.frustumCulled = false;
+      mesh.userData.interact={id:'productBatch:'+items[0].id,label:'Pegar '+items[0].brand+' · '+items[0].productName};
+      mesh.userData.productItems=items;
+      items.forEach((it,i)=>{it.mesh=mesh;it.instanceId=i;});
       scene.add(mesh);
+      if (typeof this.onBatch==='function') this.onBatch(mesh,items);
     }
     // Rótulos de marcas: uma textura por marca e um único lote instanciado por marca.
     // Os painéis ficam voltados para os dois lados da gôndola, sem criar um draw call por produto.
     const brandGroups = new Map();
     for (const item of this.items) {
       const brand = item.brand || 'Nestlé';
-      if (!brandGroups.has(brand)) brandGroups.set(brand, []);
-      brandGroups.get(brand).push(item);
+      const key=[brand,item.productName,item.type].join('|');
+      if (!brandGroups.has(key)) brandGroups.set(key, []);
+      brandGroups.get(key).push(item);
     }
     const panelGeo = new THREE.PlaneGeometry(1, 1);
-    for (const [brand, items] of brandGroups) {
+    for (const [brandKey, items] of brandGroups) {
+      const brand=items[0].brand;
       const brandCanvas = cvs(256, 256), g = brandCanvas.getContext('2d');
       const brandStyles = {
         'Nestlé':['#123c78','#ffffff'], 'Yoki':['#f2bd24','#243044'], 'Heinz':['#c91e32','#ffffff'],
@@ -195,15 +206,20 @@ class Products {
       };
       const style = brandStyles[brand] || ['#344b60','#ffffff'];
       g.fillStyle = style[0]; g.fillRect(0, 0, 256, 256);
+      g.fillStyle=style[1];g.beginPath();g.moveTo(0,0);g.lineTo(256,0);g.lineTo(256,62);g.lineTo(0,104);g.closePath();g.fill();
+      g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.arc(220,210,95,0,Math.PI*2);g.fill();
       g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 256, 34);
       g.fillStyle = style[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.font = brand.length > 12 ? 'bold 29px Arial' : 'bold 40px Arial';
-      g.fillText(brand, 128, 104, 232);
-      g.fillStyle = 'rgba(255,255,255,.94)'; g.fillRect(18, 157, 220, 70);
+      g.fillText(brand.toUpperCase(), 128, 94, 232);
+      g.fillStyle = 'rgba(255,255,255,.96)'; g.fillRect(12, 132, 232, 94);
       g.fillStyle = '#20252b'; g.font = 'bold 21px Arial';
       const sample = items[0].productName || 'PRODUTO';
-      g.fillText(sample.toUpperCase(), 128, 190, 204);
-      g.font = 'bold 13px Arial'; g.fillText('QUALIDADE • MERCADO CENTRAL', 128, 211, 210);
+      g.fillText(sample.toUpperCase(), 128, 168, 218);
+      g.font = 'bold 13px Arial'; g.fillText('MERCADO CENTRAL • LINHA SELECIONADA', 128, 193, 220);
+      g.fillStyle='#fff';g.fillRect(164,207,76,43);g.fillStyle='#171717';
+      for(let bx=170;bx<234;bx+=5)g.fillRect(bx,212,1+(bx%4),28);
+      g.font='9px Arial';g.fillText('789'+String(items[0].id).padStart(9,'0'),202,245,72);
       const brandMap = tex(brandCanvas, 1, 1, 2);
       const labelMat = new THREE.MeshStandardMaterial({
         map: brandMap, roughness: 0.72, metalness: 0,
@@ -213,18 +229,19 @@ class Products {
       items.forEach((it, i) => {
         const side = it.faceSide || 1;
         const faceRotation = side * Math.PI / 2 + it.rotY;
-        pos.set(it.x + side * (it.w * 0.505 + 0.006), it.y, it.z);
+        pos.set(it.x + side * (it.w * 0.505 + 0.008), it.y, it.z);
         quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), faceRotation);
-        scale.set(Math.max(0.12, it.w * 0.82), Math.max(0.10, it.h * 0.56), 1);
+        scale.set(Math.max(0.12, it.d * 0.84), Math.max(0.10, it.h * 0.76), 1);
         matrix.compose(pos, quat, scale);
         labels.setMatrixAt(i, matrix);
       });
       labels.instanceMatrix.needsUpdate = true;
       labels.frustumCulled = false;
+      items.forEach(it=>{it.labelMesh=labels;});
       scene.add(labels);
     }
-    // Caps and simple front-facing brand panels are batched separately.
-    const cartons = this.items.filter(it => ['carton', 'pouch', 'soap', 'tube'].includes(it.type));
+    // Extra plain label overlays removed: each package now has a complete designed front panel.
+    const cartons = [];
     if (cartons.length) {
       const labelGeo = new THREE.BoxGeometry(0.012, 1, 0.72);
       const labelMat = new THREE.MeshStandardMaterial({ color: 0xf4e8c9, roughness: 0.8 });
@@ -1111,6 +1128,15 @@ export function buildWorld(scene, o) {
   return {
     colliders, interactables, doors, autoDoors, lamps, lights, roomLights,
     update, setLightsOff, toggleRoomLights, doorByRoom,
+    setProductVisible(item, visible, position) {
+      if(!item||!item.mesh)return;
+      const p=position||item;
+      const pos=new THREE.Vector3(p.x,p.y,p.z), q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),item.rotY||0);
+      const sc=visible?new THREE.Vector3(item.w,item.h,item.d):new THREE.Vector3(0,0,0);
+      item.mesh.setMatrixAt(item.instanceId,new THREE.Matrix4().compose(pos,q,sc));item.mesh.instanceMatrix.needsUpdate=true;
+      if(item.labelMesh){const side=item.faceSide||1;const lp=new THREE.Vector3(p.x+side*(item.w*.505+.008),p.y,p.z);const lq=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),side*Math.PI/2+(item.rotY||0));item.labelMesh.setMatrixAt(item.instanceId,new THREE.Matrix4().compose(lp,lq,visible?new THREE.Vector3(item.d*.84,item.h*.76,1):new THREE.Vector3(0,0,0)));item.labelMesh.instanceMatrix.needsUpdate=true;}
+      item.hidden=!visible;item.x=p.x;item.y=p.y;item.z=p.z;
+    },
     spawn: new THREE.Vector3(0, 0, 20.5)
   };
 }

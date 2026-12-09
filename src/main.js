@@ -70,6 +70,7 @@ const TASKS = [
 ];
 const END_TEXT = 'Fase 1 concluída. O turno começou — mas a loja não quer que você saia.';
 let step = 0;
+const inventory=[];
 const done = Object.create(null);
 
 // O objetivo mostra sempre a primeira tarefa ainda pendente, mesmo que
@@ -188,8 +189,9 @@ function doInteract() {
   if (player.hidden) { leaveHide(); return; }
   const obj = interaction.hovered;
   const it = obj && obj.userData.interact;
+  const product=interaction.hoveredProduct;
   const id = interaction.act();
-  if (id) handleAction(id, it);
+  if (id) handleAction(id, it, product);
   else hud.toast('Nada ao alcance. Chegue mais perto.', 1.6);
 }
 
@@ -199,7 +201,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyE' && noteOpen) {
     closeNote();
   }
-  if (e.code === 'Escape') {
+  if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }\n  if (e.code === 'Escape') {
     if (noteOpen) closeNote();
     else if (mode === 'play') pause();
   }
@@ -220,7 +222,7 @@ const touch = new TouchControls({
     player.setCrouch(!player.toggleCrouch);
     touch.crouchState(player.toggleCrouch);
   },
-  onPause: () => pause(),
+  onPause: () => pause(),\n  onDrop: () => dropItem(),
   onSprint: (v) => { player.touchSprint = v; }
 });
 player.touchMove = touch.move;
@@ -230,7 +232,14 @@ if (touchDevice) {
 }
 
 // ------------------------------------------------------------ ações
-function handleAction(id, it) {
+function handleAction(id, it, product) {
+  if(id.startsWith('productBatch:') && product){
+    if(inventory.length>=7){hud.toast('Inventário cheio: máximo de 7 produtos.',2.5);return;}
+    if(product.hidden){hud.toast('Esse produto já foi guardado.',1.5);return;}
+    world.setProductVisible(product,false);
+    inventory.push(product);hud.setInventory(inventory);
+    audio.ui('ok');hud.toast(product.brand+' · '+product.productName+' guardado ('+inventory.length+'/7).',2.2);return;
+  }
   if (id === 'hide') { enterHide(it); return; }
   if (id.startsWith('door:')) {
     const label = id.slice(5);
@@ -299,6 +308,15 @@ function handleAction(id, it) {
     hud.toast(off ? 'Você desligou metade das luminárias.' : 'Luzes religadas.', 2.5);
     return;
   }
+}
+
+function dropItem(){
+  if(!inventory.length){hud.toast('Você não está carregando produtos.',1.8);return;}
+  const item=inventory.pop();
+  const dir=new THREE.Vector3(0,0,-1).applyEuler(camera.rotation);
+  const p={x:player.pos.x+dir.x*.85,y:Math.max(.18,item.h*.5),z:player.pos.z+dir.z*.85};
+  world.setProductVisible(item,true,p);hud.setInventory(inventory);
+  audio.ui('no');hud.toast(item.productName+' colocado no chão.',1.8);
 }
 
 // ------------------------------------------------------------ esconderijo
@@ -438,7 +456,7 @@ function tick() {
     player.update(dt);
     world.update(dt, camera.position);
     interaction.update();
-    hud.update(dt, player);
+    hud.update(dt, player);\n    hud.setInventory(inventory);
     hud.setFlash(player.flashOn);
     if (touch.enabled) touch.flashState(player.flashOn);
     if (monster.active) {
@@ -463,7 +481,7 @@ interaction.enabled = true;
 tick();
 
 // Depuração controlada (usada nos testes do projeto).
-window.__UT = {
+window.__UT = { inventory, dropItem,
   player, world, hud, camera, scene, renderer, interaction, monster,
   touch, get touchDevice() { return touchDevice; },
   get mode() { return mode; }, get step() { return step; },

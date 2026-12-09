@@ -13,7 +13,7 @@ export class TouchControls {
     this.onInteract = opts.onInteract || (() => {});
     this.onToggleFlash = opts.onToggleFlash || (() => {});
     this.onCrouch = opts.onCrouch || (() => {});
-    this.onPause = opts.onPause || (() => {});
+    this.onPause = opts.onPause || (() => {});\n    this.onDrop = opts.onDrop || (() => {});
     this.onSprint = opts.onSprint || (() => {});
     this._stickId = null;
     this._lookId = null;
@@ -34,7 +34,7 @@ export class TouchControls {
         </div>
         <div class="trow">
           <button class="tbtn" id="tbLight">Lanterna</button>
-          <button class="tbtn" id="tbUse">Usar</button>
+          <button class="tbtn" id="tbUse">Usar</button>\n          <button class="tbtn" id="tbDrop">Soltar</button>
         </div>
         <button class="tbtn" id="tbPause">Pausa</button>
       </div>`;
@@ -103,7 +103,7 @@ export class TouchControls {
       b.addEventListener('pointerleave', off);
       return b;
     };
-    this.btnUse = press('#tbUse', () => this.onInteract());
+    this.btnUse = press('#tbUse', () => this.onInteract());\n    press('#tbDrop', () => this.onDrop());
     this.btnLight = press('#tbLight', () => this.onToggleFlash());
     this.btnCrouch = press('#tbCrouch', () => this.onCrouch());
     press('#tbPause', () => this.onPause());
