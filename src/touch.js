@@ -152,5 +152,7 @@ export class TouchControls {
 
   crouchState(on) {
     this.btnCrouch.classList.toggle('act', !!on);
+    this.btnCrouch.textContent = on ? 'Levantar' : 'Agachar';
+    this.btnCrouch.setAttribute('aria-label', on ? 'Levantar' : 'Agachar');
   }
 }
