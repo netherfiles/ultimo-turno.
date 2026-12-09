@@ -1,0 +1,921 @@
+// Construção do Mercado Central — Fase 1: entrada, estacionamento,
+// corredores, caixas, hortifruti, padaria e salas dos fundos.
+import * as THREE from 'three';
+
+// ---------------------------------------------------------------- texturas
+function cvs(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+function tex(c, rx, ry, aniso) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx || 1, ry || 1);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = aniso || 4;
+  return t;
+}
+
+function floorTexture() {
+  const c = cvs(256, 256), g = c.getContext('2d');
+  g.fillStyle = '#b9b9b2'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 400; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`;
+    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  g.strokeStyle = 'rgba(70,72,70,.55)'; g.lineWidth = 2;
+  for (let i = 0; i <= 2; i++) {
+    g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 256); g.stroke();
+    g.beginPath(); g.moveTo(0, i * 128); g.lineTo(256, i * 128); g.stroke();
+  }
+  g.fillStyle = 'rgba(40,45,40,.07)';
+  g.beginPath(); g.arc(180, 90, 40, 0, 7); g.fill();
+  return c;
+}
+
+function wallTexture() {
+  const c = cvs(128, 128), g = c.getContext('2d');
+  g.fillStyle = '#cfcbc0'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#2f6a63'; g.fillRect(0, 86, 128, 14);
+  g.fillStyle = '#b6b2a7'; g.fillRect(0, 100, 128, 28);
+  for (let i = 0; i < 120; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`;
+    g.fillRect(Math.random() * 128, Math.random() * 128, 3, 3);
+  }
+  return c;
+}
+
+function signTexture(text, bg, fg) {
+  const c = cvs(1024, 256), g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
+  g.fillStyle = fg;
+  g.font = 'bold 118px Segoe UI, Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 512, 138);
+  return c;
+}
+
+function clockTexture() {
+  const c = cvs(256, 256), g = c.getContext('2d');
+  g.fillStyle = '#f1ede2'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill();
+  g.strokeStyle = '#20262a'; g.lineWidth = 8; g.stroke();
+  g.fillStyle = '#20262a';
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    g.fillRect(128 + Math.sin(a) * 104 - 3, 128 - Math.cos(a) * 104 - 3, 6, 12);
+  }
+  g.strokeStyle = '#b3372f'; g.lineWidth = 7; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(128, 128);
+  g.lineTo(128 + Math.sin(-1.9) * 62, 128 - Math.cos(-1.9) * 62); g.stroke();
+  g.strokeStyle = '#20262a'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(128, 128);
+  g.lineTo(128 + Math.sin(1.2) * 88, 128 - Math.cos(1.2) * 88); g.stroke();
+  g.fillStyle = '#20262a'; g.beginPath(); g.arc(128, 128, 7, 0, 7); g.fill();
+  return c;
+}
+
+function labelTexture(text) {
+  const c = cvs(256, 128), g = c.getContext('2d');
+  g.fillStyle = '#f0ece0'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#1c2b33';
+  g.font = 'bold 34px Arial'; g.textAlign = 'center';
+  g.fillText(text, 128, 58);
+  g.fillStyle = '#b3372f'; g.fillRect(30, 78, 196, 12);
+  return c;
+}
+
+// ---------------------------------------------------------------- produtos
+class Products {
+  constructor() { this.items = []; }
+  add(x, y, z, w, h, d, color, rotY) {
+    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0 });
+  }
+  build(scene) {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.02 });
+    const mesh = new THREE.InstancedMesh(geo, mat, this.items.length);
+    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(),
+      p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
+    this.items.forEach((it, i) => {
+      p.set(it.x, it.y, it.z);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.rotY);
+      s.set(it.w, it.h, it.d);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, col.setHex(it.color));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  }
+}
+
+const PRODUCT_COLORS = [
+  0xd8443a, 0xe4b23c, 0x3f7d46, 0x2f5f9e, 0xe0ded4, 0x8d4a2e,
+  0xc9772c, 0x6a3d8f, 0x2c8a8a, 0xd6d0bd, 0xa62f45, 0x4d6b2f
+];
+
+export function buildWorld(scene, o) {
+  const quality = o.quality;
+  const colliders = [];
+  const interactables = [];
+  const doors = [];
+  const autoDoors = [];
+  const lamps = [];
+  const lights = [];
+  const roomDoors = [];
+
+  const aniso = quality.aniso;
+
+  // ------------------------------------------------- materiais
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: tex(floorTexture(), 16, 12, aniso), roughness: 0.28, metalness: 0.06
+  });
+  const wallMat = new THREE.MeshStandardMaterial({
+    map: tex(wallTexture(), 4, 1.2, aniso), roughness: 0.82, metalness: 0.02
+  });
+  const wallMatPlain = new THREE.MeshStandardMaterial({ color: 0xc4c0b5, roughness: 0.85 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x9a9c98, roughness: 0.95 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a3, roughness: 0.45, metalness: 0.55 });
+  const darkMetal = new THREE.MeshStandardMaterial({ color: 0x50565a, roughness: 0.5, metalness: 0.6 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xbfd6dc, roughness: 0.06, metalness: 0, transparent: true,
+    opacity: 0.18, transmission: 0, side: THREE.DoubleSide
+  });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x8f7c62, roughness: 0.7 });
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, emissive: 0xf4f7ff, emissiveIntensity: 1.6, roughness: 0.4
+  });
+  const coldMat = new THREE.MeshStandardMaterial({
+    color: 0x8fc4d8, emissive: 0x4c7f9c, emissiveIntensity: 0.55, roughness: 0.2
+  });
+  const asphaltMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.94 });
+
+  // ------------------------------------------------- helpers
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  function solid(w, h, d, mat, x, y, z, collide, rotY) {
+    const m = new THREE.Mesh(boxGeo, mat);
+    m.scale.set(w, h, d);
+    m.position.set(x, y, z);
+    if (rotY) m.rotation.y = rotY;
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    if (collide) colliders.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, active: true });
+    return m;
+  }
+  function light(x, y, z, color, intensity, distance) {
+    const l = new THREE.PointLight(color, intensity, distance, 2);
+    l.position.set(x, y, z);
+    scene.add(l);
+    lights.push(l);
+    return l;
+  }
+
+  // ------------------------------------------------- piso / teto
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 30), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(44, 30), ceilMat);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.y = 4.8;
+  scene.add(ceiling);
+
+  // ------------------------------------------------- paredes externas
+  solid(0.3, 4.8, 30, wallMat, -22.15, 2.4, 0, true);
+  solid(0.3, 4.8, 30, wallMat, 22.15, 2.4, 0, true);
+  solid(44.6, 4.8, 0.3, wallMat, 0, 2.4, -15.15, true);
+
+  // fachada frontal (z = 15) com vão de entrada em x = -2..2
+  solid(20, 4.8, 0.3, wallMat, -12, 2.4, 15.15, true);
+  solid(20, 4.8, 0.3, wallMat, 12, 2.4, 15.15, true);
+  // verga acima da porta: sem colisão, porque os colisores não têm altura e
+  // ela fecharia a entrada inteira.
+  solid(4, 0.9, 0.3, wallMat, 0, 4.35, 15.15, false);
+  // vitrines
+  for (const x of [-16, -11, -6, 6, 11, 16]) {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.1), glassMat);
+    g.position.set(x, 2.4, 15.13);
+    scene.add(g);
+    const frame = solid(4.4, 0.12, 0.16, darkMetal, x, 0.85, 15.12, false);
+    frame.castShadow = false;
+  }
+  // placa da fachada
+  const signTex = tex(signTexture('MERCADO CENTRAL', '#0b1416', '#e8e2d2'), 1, 1, aniso);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25),
+    new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
+  sign.position.set(0, 3.55, 15.32);
+  scene.add(sign); // face externa: visível de quem chega pelo estacionamento
+
+  // ------------------------------------------------- portas automáticas
+  const auto = new THREE.Group();
+  auto.position.set(0, 0, 15.0);
+  scene.add(auto);
+  const panelGeo = new THREE.BoxGeometry(1.9, 2.5, 0.08);
+  const autoPanels = [];
+  for (let i = 0; i < 2; i++) {
+    const p = new THREE.Mesh(panelGeo, glassMat);
+    p.position.set(i === 0 ? -0.95 : 0.95, 1.35, 0);
+    p.castShadow = false;
+    auto.add(p);
+    const col = { x0: p.position.x - 0.95, x1: p.position.x + 0.95, z0: 14.9, z1: 15.15, h: 2.5, active: true, auto: true };
+    colliders.push(col);
+    autoPanels.push({ mesh: p, col, closed: p.position.x, open: i === 0 ? -1.9 : 1.9 });
+  }
+  for (const x of [-2.1, 2.1]) solid(0.22, 2.6, 0.2, darkMetal, x, 1.3, 15.05, true);
+  autoDoors.push({ group: auto, panels: autoPanels, center: new THREE.Vector3(0, 0, 15), open: false });
+
+  // moldura superior da entrada
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 0.22), darkMetal);
+  lintel.position.set(0, 2.75, 15.05); scene.add(lintel);
+
+  // ------------------------------------------------- estacionamento
+  const lot = new THREE.Mesh(new THREE.PlaneGeometry(70, 22), asphaltMat);
+  lot.rotation.x = -Math.PI / 2;
+  lot.position.set(0, -0.02, 26.2);
+  lot.receiveShadow = true;
+  scene.add(lot);
+
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xb9b6a8, roughness: 0.9 });
+  for (let i = -3; i <= 3; i++) {
+    const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 4.6), lineMat);
+    l.rotation.x = -Math.PI / 2;
+    l.position.set(i * 3.2 - 8, 0.005, 24.5);
+    scene.add(l);
+  }
+
+  function car(x, z, color, rot) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z); g.rotation.y = rot || 0;
+    const body = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.55 });
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.75, 1.85), body);
+    b1.position.y = 0.62; b1.castShadow = true; g.add(b1);
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.66, 1.7), body);
+    b2.position.set(-0.15, 1.24, 0); b2.castShadow = true; g.add(b2);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 1.74),
+      new THREE.MeshStandardMaterial({ color: 0x0c1216, roughness: 0.15, metalness: 0.4 }));
+    win.position.set(-0.15, 1.3, 0); g.add(win);
+    const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14);
+    for (const [wx, wz] of [[1.35, 0.92], [1.35, -0.92], [-1.3, 0.92], [-1.3, -0.92]]) {
+      const wh = new THREE.Mesh(wheelGeo, new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.9 }));
+      wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.34, wz); g.add(wh);
+    }
+    scene.add(g);
+    colliders.push({ x0: x - 2.1, x1: x + 2.1, z0: z - 1.0, z1: z + 1.0, h: 1.5, active: true });
+    return g;
+  }
+  car(-11, 24.5, 0x2a2f36, 0.02);
+  car(-7.8, 24.5, 0x6b1f1f, -0.01);
+  car(6.5, 24.5, 0x20303f, 0.03);
+
+  // poste do estacionamento
+  solid(0.16, 6.5, 0.16, darkMetal, 13, 3.25, 23, false);
+  const lotLamp = light(13, 6.2, 23, 0xffd9a0, 22, 26);
+  lotLamp.castShadow = false;
+
+  // ------------------------------------------------- luminárias
+  const lampGeo = new THREE.BoxGeometry(3.4, 0.1, 0.6);
+  const lampPositions = [];
+  for (let xi = -3; xi <= 3; xi++) {
+    for (let zi = -2; zi <= 2; zi++) {
+      lampPositions.push([xi * 6, -0.5 + zi * 5.2]);
+    }
+  }
+  const lampMeshes = lampPositions.map(([x, z]) => {
+    const m = new THREE.Mesh(lampGeo, lampMat.clone());
+    m.position.set(x, 4.72, z);
+    scene.add(m);
+    return m;
+  });
+  // luzes reais apenas em parte das luminárias (custo)
+  const lightSpots = [[-12, 2.3], [0, 2.3], [12, 2.3], [-6, -3.5], [6, -3.5], [0, 7.5]];
+  const roomLights = [];
+  lightSpots.forEach(([x, z]) => {
+    const l = light(x, 4.1, z, 0xeaf2ff, 26, 15);
+    l.castShadow = quality.shadows && x === 0;
+    if (l.castShadow) {
+      l.shadow.mapSize.set(512, 512);
+      l.shadow.bias = -0.002;
+    }
+    lamps.push({ mesh: null, light: l, base: 26, z });
+  });
+
+  // corredores: uma luminária piscando
+  const flickerLamp = lampMeshes[Math.floor(lampMeshes.length / 2)];
+  flickerLamp.userData.flicker = true;
+  lamps.push({ mesh: flickerLamp, light: null, base: 1.6, flicker: true });
+
+  // ------------------------------------------------- gôndolas
+  const products = new Products();
+  const stripMat = new THREE.MeshStandardMaterial({ color: 0xe8e4d8, roughness: 0.5 });
+  const shelfMat = new THREE.MeshStandardMaterial({ color: 0xb3b7b8, roughness: 0.42, metalness: 0.5 });
+
+  function gondola(x, z0, z1, category) {
+    const len = z1 - z0, cz = (z0 + z1) / 2;
+    // base
+    solid(1.15, 0.22, len, darkMetal, x, 0.11, cz, true);
+    // prumadas
+    for (let z = z0; z <= z1 + 0.01; z += 2.0) {
+      solid(0.1, 2.0, 0.1, metalMat, x, 1.0, z, false);
+    }
+    // prateleiras
+    const levels = [0.4, 0.86, 1.32, 1.78];
+    for (const y of levels) {
+      solid(1.1, 0.05, len, shelfMat, x, y, cz, false);
+      // etiquetas de preço na frente
+      for (const side of [-1, 1]) {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, len), stripMat);
+        strip.position.set(x + side * 0.56, y - 0.05, cz);
+        scene.add(strip);
+      }
+      // produtos
+      for (const side of [-1, 1]) {
+        let z = z0 + 0.35;
+        while (z < z1 - 0.2) {
+          const w = 0.16 + Math.random() * 0.16;
+          const h = 0.16 + Math.random() * 0.2;
+          const d = 0.18 + Math.random() * 0.14;
+          products.add(
+            x + side * (0.3 + Math.random() * 0.12),
+            y + 0.025 + h / 2,
+            z + d / 2,
+            w, h, d,
+            PRODUCT_COLORS[(Math.random() * PRODUCT_COLORS.length) | 0],
+            (Math.random() - 0.5) * 0.2
+          );
+          z += d + 0.06 + Math.random() * 0.1;
+        }
+      }
+    }
+    // topo com caixas
+    for (let z = z0 + 0.6; z < z1; z += 1.4) {
+      solid(0.9, 0.3, 1.1, new THREE.MeshStandardMaterial({ color: 0xa8845c, roughness: 0.9 }),
+        x, 2.09, z, false);
+    }
+    // placa de categoria
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.42),
+      new THREE.MeshBasicMaterial({ map: tex(labelTexture(category), 1, 1, aniso), toneMapped: false }));
+    pl.position.set(x - 0.6, 2.55, cz);
+    pl.rotation.y = -Math.PI / 2;
+    scene.add(pl);
+    const pl2 = pl.clone();
+    pl2.position.x = x + 0.6; pl2.rotation.y = Math.PI / 2;
+    scene.add(pl2);
+  }
+
+  const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'PADARIA', 'CONGELADOS', 'HIGIENE'];
+  [-14, -9, -4, 1, 6, 11].forEach((x, i) => gondola(x, -7.5, 4.5, categories[i]));
+
+  // ------------------------------------------------- área de caixas
+  const checkoutZ = 10.6;
+  for (let i = 0; i < 4; i++) {
+    const x = -9 + i * 5;
+    solid(3.2, 0.95, 1.0, new THREE.MeshStandardMaterial({ color: 0xd8d4c6, roughness: 0.6 }),
+      x, 0.475, checkoutZ, true);
+    solid(3.2, 0.06, 1.0, darkMetal, x, 0.98, checkoutZ, false);
+    // esteira
+    solid(1.3, 0.06, 0.7, new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.55 }),
+      x - 0.8, 1.02, checkoutZ, false);
+    // registradora
+    const reg = solid(0.55, 0.32, 0.45, new THREE.MeshStandardMaterial({ color: 0x2b2f32, roughness: 0.6 }),
+      x + 0.85, 1.17, checkoutZ, false);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x0d1a1f, emissive: 0x2f6f7a, emissiveIntensity: 0.5, roughness: 0.2 }));
+    screen.position.set(x + 0.85, 1.42, checkoutZ - 0.2);
+    screen.rotation.x = -0.35;
+    scene.add(screen);
+    // divisor de fila
+    solid(0.08, 2.1, 0.08, metalMat, x - 1.9, 1.05, checkoutZ - 1.4, false);
+    const num = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34),
+      new THREE.MeshBasicMaterial({ map: tex(labelTexture('0' + (i + 1)), 1, 1, 1), toneMapped: false }));
+    num.position.set(x - 1.9, 2.15, checkoutZ - 1.4);
+    scene.add(num);
+  }
+  // caixa 3 (índice 2, x = 1) é interativo
+  const caixa3 = solid(0.6, 0.4, 0.5, new THREE.MeshStandardMaterial({ color: 0x3a3f42, roughness: 0.5 }),
+    1.9, 1.22, checkoutZ, false);
+  caixa3.userData.interact = { id: 'caixa3', label: 'Abrir o caixa 3' };
+  interactables.push(caixa3);
+
+  // ------------------------------------------------- hortifruti
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x3f5d3e, roughness: 0.85 });
+  const fruitMats = [0x8f2f2a, 0xd8a62c, 0x4b7a2b, 0xc46a1e, 0x6a8f2f].map(
+    c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+  for (let i = 0; i < 8; i++) {
+    const x = 12 + (i % 4) * 2.1, z = 9 + Math.floor(i / 4) * 2.0;
+    solid(1.9, 0.42, 1.7, crateMat, x, 0.21, z, true);
+    for (let f = 0; f < 12; f++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.1 + Math.random() * 0.05, 7, 6),
+        fruitMats[(Math.random() * fruitMats.length) | 0]);
+      s.position.set(x - 0.75 + Math.random() * 1.5, 0.48, z - 0.65 + Math.random() * 1.3);
+      s.castShadow = true;
+      scene.add(s);
+    }
+  }
+
+  // ------------------------------------------------- padaria
+  solid(5.4, 1.0, 1.8, new THREE.MeshStandardMaterial({ color: 0x7d5a3c, roughness: 0.8 }),
+    18.6, 0.5, -4.5, true);
+  const glassCase = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.9, 1.6), glassMat);
+  glassCase.position.set(18.6, 1.6, -4.5);
+  scene.add(glassCase);
+  for (let i = 0; i < 16; i++) {
+    const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.16, 3, 6),
+      new THREE.MeshStandardMaterial({ color: 0xb98347, roughness: 0.85 }));
+    b.rotation.z = Math.PI / 2; b.rotation.y = Math.random() * 3;
+    b.position.set(16.2 + Math.random() * 4.8, 1.2, -5.1 + Math.random() * 1.2);
+    scene.add(b);
+  }
+  // prateleira de pães atrás
+  solid(0.5, 2.2, 4.6, metalMat, 21.5, 1.1, -4.5, true);
+  for (let y = 0.7; y < 2.2; y += 0.55) {
+    solid(0.45, 0.05, 4.4, shelfMat, 21.3, y, -4.5, false);
+  }
+
+  // ------------------------------------------------- congelados
+  for (let i = 0; i < 4; i++) {
+    const z = -5 + i * 3.2;
+    solid(1.5, 2.4, 3.0, new THREE.MeshStandardMaterial({ color: 0x8d9497, roughness: 0.4, metalness: 0.45 }),
+      -21.1, 1.2, z, true);
+    const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.0), coldMat);
+    doorGlass.position.set(-20.32, 1.25, z);
+    doorGlass.rotation.y = Math.PI / 2;
+    scene.add(doorGlass);
+    // gradil interno com caixas
+    for (let y = 0.5; y < 2.0; y += 0.5) {
+      products.add(-21.0, y, z - 1.1 + Math.random() * 2.2, 0.5, 0.12, 0.4, 0xdfe7ee, 0);
+    }
+  }
+
+  // ------------------------------------------------- salas dos fundos
+  const rooms = [
+    { name: 'Administração', x0: -22, x1: -14.5, door: -18.2 },
+    { name: 'Monitoramento', x0: -14, x1: -4.5, door: -9.2 },
+    { name: 'Depósito', x0: -4, x1: 4.5, door: 0.2 },
+    { name: 'Vestiário', x0: 5, x1: 13.5, door: 9.2 },
+    { name: 'Sala Elétrica', x0: 14, x1: 22, door: 18 }
+  ];
+  const wallZ = -10;
+  // paredes divisórias
+  for (const r of rooms) {
+    solid(0.22, 4.8, 5, wallMatPlain, r.x0 + 0.11, 2.4, -12.5, true);
+  }
+  solid(0.22, 4.8, 5, wallMatPlain, 22.05, 2.4, -12.5, true);
+
+  // parede frontal dos fundos com vãos para as portas
+  let cursor = -22;
+  for (const r of rooms) {
+    const left = r.door - 0.62, right = r.door + 0.62;
+    if (left > cursor) solid(left - cursor, 4.8, 0.22, wallMatPlain, (cursor + left) / 2, 2.4, wallZ, true);
+    solid(1.24, 2.6, 0.22, wallMatPlain, r.door, 3.5, wallZ, false); // verga acima da porta
+    cursor = right;
+  }
+  solid(22 - cursor, 4.8, 0.22, wallMatPlain, (cursor + 22) / 2, 2.4, wallZ, true);
+
+  function makeDoor(x, z, label, rot) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rot || 0;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.2, 0.07), doorMat);
+    panel.position.set(0.58, 1.1, 0);
+    panel.castShadow = true;
+    g.add(panel);
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), metalMat);
+    handle.position.set(1.02, 1.05, 0.07);
+    g.add(handle);
+    scene.add(g);
+    panel.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(panel);
+    const col = { x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, h: 2.2, active: true };
+    colliders.push(col);
+    panel.userData.interact = { id: 'door:' + label, label: (open) => open ? 'Fechar a porta' : 'Abrir a porta' };
+    interactables.push(panel);
+    const d = { group: g, panel, col, open: false, angle: 0, target: 0, label, autoclose: 0 };
+    doors.push(d);
+    roomDoors.push(d);
+    // placa da sala
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.3),
+      new THREE.MeshBasicMaterial({ map: tex(labelTexture(label.toUpperCase()), 1, 1, 1), toneMapped: false }));
+    s.position.set(x, 2.55, z + 0.14);
+    scene.add(s);
+    return d;
+  }
+  const doorByRoom = {};
+  rooms.forEach(r => { doorByRoom[r.name] = makeDoor(r.door - 0.58, wallZ, r.name, 0); });
+
+  // --- interiores
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0x6b5a45, roughness: 0.7 });
+  const chairMat = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.7 });
+  const monMat = new THREE.MeshStandardMaterial({
+    color: 0x0b1114, emissive: 0x1f8fa0, emissiveIntensity: 0.6, roughness: 0.25
+  });
+
+  function desk(x, z, rot) {
+    solid(2.2, 0.08, 1.0, deskMat, x, 0.76, z, false, rot);
+    solid(0.08, 0.76, 0.9, deskMat, x - 0.95, 0.38, z, false, rot);
+    solid(0.08, 0.76, 0.9, deskMat, x + 0.95, 0.38, z, false, rot);
+    colliders.push({ x0: x - 1.1, x1: x + 1.1, z0: z - 0.5, z1: z + 0.5, h: 0.8, active: true });
+    // cadeira
+    solid(0.5, 0.1, 0.5, chairMat, x, 0.45, z + 0.85, false);
+    solid(0.5, 0.5, 0.08, chairMat, x, 0.75, z + 1.05, false);
+  }
+  function monitor(x, y, z, rot, w) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w || 0.7, (w || 0.7) * 0.62), monMat);
+    m.position.set(x, y, z);
+    m.rotation.y = rot || 0;
+    scene.add(m);
+    solid(0.07, 0.2, 0.07, darkMetal, x, y - 0.22, z + 0.05, false);
+    return m;
+  }
+
+  // Administração
+  desk(-18.4, -12.2);
+  monitor(-18.4, 1.25, -12.5, 0, 0.72);
+  solid(3.0, 2.1, 0.6, new THREE.MeshStandardMaterial({ color: 0x5a5f5c, roughness: 0.8 }),
+    -20.6, 1.05, -14.6, true);
+  // relógio de ponto (interativo)
+  const ponto = solid(0.24, 0.34, 0.16, new THREE.MeshStandardMaterial({ color: 0xd8d4c6, roughness: 0.5 }),
+    -16.2, 1.45, -14.6, false);
+  ponto.userData.interact = { id: 'ponto', label: 'Bater o ponto' };
+  interactables.push(ponto);
+
+  // Monitoramento
+  desk(-9.2, -12.2);
+  for (let i = 0; i < 4; i++) monitor(-10.2 + i * 0.62, 1.28, -12.55, 0, 0.55);
+  solid(0.9, 1.6, 0.4, darkMetal, -12.6, 1.2, -14.7, true);
+
+  // Depósito
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 2; j++) {
+      solid(1.5, 1.0, 1.3, new THREE.MeshStandardMaterial({ color: 0x9c7b53, roughness: 0.9 }),
+        -2.6 + i * 1.7, 0.5 + j * 1.02, -13.4, true);
+    }
+  }
+  solid(0.14, 2.2, 2.6, metalMat, 3.4, 1.1, -12.5, true);
+  for (let y = 0.6; y < 2.1; y += 0.5) solid(0.6, 0.05, 2.4, shelfMat, 3.3, y, -12.5, false);
+
+  // Vestiário
+  for (let i = 0; i < 3; i++) {
+    solid(0.6, 2.0, 0.5, new THREE.MeshStandardMaterial({ color: 0x4b5a60, roughness: 0.6, metalness: 0.3 }),
+      6.6 + i * 0.65, 1.0, -14.5, false);
+  }
+  solid(2.2, 0.1, 0.5, deskMat, 8.2, 0.48, -11.6, false);
+  // armários onde o jogador pode se esconder (Fase 3)
+  for (let i = 0; i < 3; i++) {
+    const lx = 6.6 + i * 0.65;
+    const doorLocker = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.9, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x556670, roughness: 0.55, metalness: 0.35 }));
+    doorLocker.position.set(lx, 1.0, -14.24);
+    scene.add(doorLocker);
+    doorLocker.userData.interact = {
+      id: 'hide',
+      label: 'Esconder-se no armário',
+      yaw: Math.PI,
+      spot: new THREE.Vector3(lx, 0, -14.18)
+    };
+    interactables.push(doorLocker);
+    // fresta de ventilação
+    for (let k = 0; k < 3; k++) {
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.01),
+        new THREE.MeshStandardMaterial({ color: 0x11171a, roughness: 0.9 }));
+      slit.position.set(lx, 1.62 + k * 0.07, -14.22);
+      scene.add(slit);
+    }
+  }
+
+  // crachá (interativo)
+  const cracha = solid(0.16, 0.22, 0.02, new THREE.MeshStandardMaterial({
+    color: 0xe8e4d8, roughness: 0.4, emissive: 0x2a2a22, emissiveIntensity: 0.3
+  }), 8.05, 0.56, -11.55, false);
+  cracha.rotation.x = -Math.PI / 2;
+  cracha.userData.interact = { id: 'cracha', label: 'Pegar o crachá' };
+  interactables.push(cracha);
+
+  // Sala Elétrica
+  solid(1.8, 2.2, 0.45, new THREE.MeshStandardMaterial({ color: 0x5b6164, roughness: 0.5, metalness: 0.4 }),
+    19.2, 1.2, -14.7, true);
+  solid(1.4, 0.1, 0.1, metalMat, 19.2, 1.9, -14.4, false);
+  solid(1.4, 0.1, 0.1, metalMat, 19.2, 1.4, -14.4, false);
+  const switchBox = solid(0.2, 0.3, 0.12, new THREE.MeshStandardMaterial({ color: 0xd8d4c6, roughness: 0.6 }),
+    15.6, 1.5, -10.15, false);
+  switchBox.userData.interact = { id: 'luz', label: 'Desligar as luzes' };
+  interactables.push(switchBox);
+
+  // luz das salas
+  rooms.forEach(r => {
+    const l = light((r.x0 + r.x1) / 2, 3.4, -12.4, 0xe6edf4, 12, 8);
+    roomLights.push(l);
+  });
+
+  // ------------------------------------------------- relatório no corredor
+  const report = solid(0.3, 0.22, 0.02, new THREE.MeshStandardMaterial({
+    color: 0xf0ece0, roughness: 0.75, emissive: 0x2a2822, emissiveIntensity: 0.25
+  }), 1.62, 0.95, 0.4, false);
+  report.rotation.x = -0.5;
+  report.userData.interact = { id: 'relatorio', label: 'Ler o relatório' };
+  interactables.push(report);
+
+  // ------------------------------------------------- placa de saída
+  const exitSign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.28),
+    new THREE.MeshBasicMaterial({ color: 0x1f7a3a, toneMapped: false }));
+  exitSign.position.set(0, 3.1, 14.86);
+  scene.add(exitSign);
+
+  // ------------------------------------------------- detalhes do mercado (Fase 2)
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x8f989d, roughness: 0.42, metalness: 0.7 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.9 });
+  const cardMat = new THREE.MeshStandardMaterial({ color: 0xa8845c, roughness: 0.92 });
+
+  // carrinhos de compra
+  function cart(x, z, rot, empty) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rot || 0;
+    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 1.0),
+      new THREE.MeshStandardMaterial({ color: 0x8f989d, roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.9 }));
+    basket.position.y = 0.84; basket.castShadow = true; g.add(basket);
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.96), propMat);
+    tray.position.y = 0.52; g.add(tray);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.05), propMat);
+    bar.position.set(0, 1.14, -0.56); g.add(bar);
+    for (const sx of [-0.29, 0.29]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.04), propMat);
+      leg.position.set(sx, 1.0, -0.56); g.add(leg);
+    }
+    for (const sx of [-0.24, 0.24]) {
+      for (const sz of [-0.4, 0.4]) {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 8), rubberMat);
+        w.rotation.z = Math.PI / 2; w.position.set(sx, 0.08, sz); g.add(w);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.03), propMat);
+        post.position.set(sx, 0.3, sz); g.add(post);
+      }
+    }
+    if (!empty) {
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3),
+        new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.85 }));
+      bag.position.set(0.05, 0.82, 0.18); g.add(bag);
+    }
+    scene.add(g);
+    colliders.push({ x0: x - 0.42, x1: x + 0.42, z0: z - 0.6, z1: z + 0.6, h: 1.15, active: true });
+  }
+  cart(-5.4, 12.9, 0.12, true);
+  cart(-6.2, 13.4, 0.22, true);
+  cart(-5.9, 11.9, -0.1, false);
+  cart(6.2, 13.1, -0.18, true);
+  cart(7.0, 12.6, -0.28, true);
+  cart(-2.1, -1.6, 1.35, false); // carrinho abandonado no corredor
+
+  // câmeras de segurança no teto
+  const camMat = new THREE.MeshStandardMaterial({ color: 0x22272b, roughness: 0.55, metalness: 0.25 });
+  const ledMat = new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2222, emissiveIntensity: 2 });
+  function secCam(x, y, z, ry) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z); g.rotation.y = ry || 0;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.34, 6), darkMetal);
+    arm.rotation.z = Math.PI / 2; arm.position.x = 0.17; g.add(arm);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), camMat);
+    body.rotation.x = Math.PI; g.add(body);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.055, 12),
+      new THREE.MeshStandardMaterial({ color: 0x05080a, roughness: 0.12, metalness: 0.5 }));
+    lens.position.y = -0.112; lens.rotation.x = -Math.PI / 2; g.add(lens);
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), ledMat);
+    led.position.set(0.06, -0.07, 0.06); g.add(led);
+    scene.add(g);
+  }
+  secCam(-21.7, 4.1, 13.2, -0.6);
+  secCam(-21.7, 4.1, -8.4, -0.5);
+  secCam(21.7, 4.1, 12.6, 3.7);
+  secCam(21.7, 4.1, -8.4, 3.6);
+  secCam(-8.4, 4.1, 9.6, 0.9);
+  secCam(9.4, 4.1, -8.6, 2.3);
+
+  // placas suspensas sobre os corredores
+  const hangMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a4, roughness: 0.7 });
+  ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'PADARIA', 'CONGELADOS', 'HIGIENE'].forEach((name, i) => {
+    const x = -14 + i * 5;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.58),
+      new THREE.MeshBasicMaterial({ map: tex(labelTexture(name), 1, 1, aniso), toneMapped: false, side: THREE.DoubleSide }));
+    pl.position.set(x, 3.35, 6.2);
+    scene.add(pl);
+    for (const s of [-1, 1]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.35, 4), darkMetal);
+      rod.position.set(x + s * 0.9, 3.95, 6.2);
+      scene.add(rod);
+    }
+  });
+
+  // faixa de oferta na entrada
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.0),
+    new THREE.MeshBasicMaterial({ map: tex(signTexture('OFERTA DO DIA · 50% OFF', '#8f2b24', '#f7ecd0'), 1, 1, aniso), toneMapped: false }));
+  banner.position.set(-1.5, 3.45, 12.4);
+  banner.rotation.y = Math.PI;
+  scene.add(banner);
+  for (const s of [-1, 1]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.2, 4), darkMetal);
+    rod.position.set(-1.5 + s * 2.6, 4.2, 12.4);
+    scene.add(rod);
+  }
+
+  // relógio de parede
+  const wallClock = new THREE.Mesh(new THREE.CircleGeometry(0.48, 24),
+    new THREE.MeshBasicMaterial({ map: tex(clockTexture(), 1, 1, aniso), toneMapped: false }));
+  wallClock.position.set(-3.1, 3.0, -9.82);
+  wallClock.rotation.y = 0;
+  scene.add(wallClock);
+
+  // piso molhado: cone e aviso
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xd8b32c, roughness: 0.7 });
+  for (const [cx, cz] of [[2.6, -2.4], [-3.4, 6.6]]) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.5, 10), coneMat);
+    cone.position.set(cx, 0.25, cz); scene.add(cone);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.4), rubberMat);
+    base.position.set(cx, 0.02, cz); scene.add(base);
+    const signPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.5),
+      new THREE.MeshBasicMaterial({ map: tex(labelTexture('PISO MOLHADO'), 1, 1, 1), toneMapped: false, side: THREE.DoubleSide }));
+    signPlate.position.set(cx, 0.7, cz);
+    signPlate.rotation.y = 0.4;
+    scene.add(signPlate);
+  }
+
+  // paletes com caixas
+  function pallet(x, z, h) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 1.1), cardMat);
+    p.position.set(x, 0.07, z); p.receiveShadow = true; scene.add(p);
+    for (let i = 0; i < (h || 2); i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0xb0895e, roughness: 0.95 }));
+      b.position.set(x, 0.35 + i * 0.44, z);
+      b.castShadow = true; scene.add(b);
+    }
+    colliders.push({ x0: x - 0.7, x1: x + 0.7, z0: z - 0.6, z1: z + 0.6, h: 1.5, active: true });
+  }
+  pallet(17.4, 6.4, 3);
+  pallet(14.2, 12.9, 2);
+  pallet(-17.6, 7.4, 3);
+
+  // cestinhas empilhadas na entrada
+  for (let i = 0; i < 7; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.34),
+      new THREE.MeshStandardMaterial({ color: 0xd8483a, roughness: 0.6 }));
+    b.position.set(-3.9, 0.42 + i * 0.16, 12.6);
+    scene.add(b);
+  }
+  solid(0.7, 1.4, 0.5, darkMetal, -3.9, 0.7, 12.6, true);
+
+  // lixeiras
+  for (const [bx, bz] of [[-12, 7.4], [4.2, 7.6], [-20.4, -6.2], [20.6, 3.4]]) {
+    const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.72, 12),
+      new THREE.MeshStandardMaterial({ color: 0x3d4548, roughness: 0.7, metalness: 0.3 }));
+    bin.position.set(bx, 0.36, bz); bin.castShadow = true; scene.add(bin);
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.06, 12), propMat);
+    lid.position.set(bx, 0.74, bz); scene.add(lid);
+    colliders.push({ x0: bx - 0.3, x1: bx + 0.3, z0: bz - 0.3, z1: bz + 0.3, h: 0.8, active: true });
+  }
+
+  // luz de emergência acima das portas dos fundos
+  const emergencyMat = new THREE.MeshStandardMaterial({
+    color: 0x2a7a44, emissive: 0x27c060, emissiveIntensity: 1.4, roughness: 0.4
+  });
+  for (const r of rooms) {
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.1), emergencyMat);
+    e.position.set(r.door, 2.86, -9.88);
+    scene.add(e);
+  }
+  const emLight = new THREE.PointLight(0x39e07a, 3.2, 7, 2);
+  emLight.position.set(0.2, 2.8, -9.4);
+  scene.add(emLight);
+
+  // espelho de segurança no canto
+  const mirror = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x9fb3bd, roughness: 0.08, metalness: 1 }));
+  mirror.position.set(-20.9, 3.4, 13.9);
+  mirror.rotation.set(Math.PI * 0.62, 0.8, 0);
+  scene.add(mirror);
+
+  // cartazes nas paredes
+  const posterData = [
+    ['NAO CORRA', 18.9, 2.6, -9.86, 0],
+    ['MERCADO CENTRAL', -20.9, 2.6, -2.0, Math.PI / 2],
+    ['ABERTO 24 HORAS', 20.9, 2.6, -1.0, -Math.PI / 2]
+  ];
+  for (const [txt, px, py, pz, ry] of posterData) {
+    const po = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55),
+      new THREE.MeshBasicMaterial({ map: tex(labelTexture(txt), 1, 1, 1), toneMapped: false }));
+    po.position.set(px, py, pz);
+    po.rotation.y = ry;
+    scene.add(po);
+  }
+
+  // itens na esteira dos caixas 1 e 2
+  for (const [cx, i] of [[-9, 0], [-4, 1]]) {
+    for (let k = 0; k < 3; k++) {
+      const it = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.16),
+        new THREE.MeshStandardMaterial({ color: PRODUCT_COLORS[(k + i) % PRODUCT_COLORS.length], roughness: 0.6 }));
+      it.position.set(cx - 1.1 + k * 0.3, 1.12, 10.6 + (k % 2) * 0.12);
+      it.castShadow = true;
+      scene.add(it);
+    }
+  }
+
+  products.build(scene);
+
+  // ------------------------------------------------- poeira
+  let dust = null;
+  if (quality.dust > 0) {
+    const n = Math.min(quality.dust, 500);
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 42;
+      pos[i * 3 + 1] = Math.random() * 4.4;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 26;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({
+      color: 0xdfe6ea, size: 0.02, transparent: true, opacity: 0.35, depthWrite: false
+    });
+    dust = new THREE.Points(g, m);
+    scene.add(dust);
+  }
+
+  // ------------------------------------------------- atualização
+  const tmp = new THREE.Vector3();
+  let t = 0;
+
+  function update(dt, camPos) {
+    t += dt;
+
+    // portas manuais
+    for (const d of doors) {
+      const want = d.open ? -1.75 : 0;
+      d.angle += (want - d.angle) * Math.min(1, dt * 9);
+      d.group.rotation.y = d.angle;
+      d.col.active = Math.abs(d.angle) < 0.35;
+      if (d.open && d.autoclose > 0) {
+        d.autoclose -= dt;
+        if (d.autoclose <= 0) { d.open = false; }
+      }
+    }
+
+    // portas automáticas
+    for (const a of autoDoors) {
+      const dist = camPos.distanceTo(a.center);
+      const shouldOpen = dist < 3.6;
+      if (shouldOpen !== a.open) {
+        a.open = shouldOpen;
+        for (const p of a.panels) p.mesh.position.x += 0; // mantém referência
+      }
+      for (const p of a.panels) {
+        const target = a.open ? p.open : p.closed;
+        p.mesh.position.x += (target - p.mesh.position.x) * Math.min(1, dt * 5);
+      }
+      a.panels.forEach(p => { p.col.active = !a.open; });
+    }
+
+    // lâmpada piscando
+    for (const l of lamps) {
+      if (!l.flicker) continue;
+      const on = Math.sin(t * 11) > -0.75 && (Math.sin(t * 2.3) > 0.2);
+      if (l.mesh) l.mesh.material.emissiveIntensity = on ? 1.6 : 0.15;
+      if (l.light) l.light.intensity = on ? l.base : 2;
+    }
+
+    if (dust) {
+      const p = dust.geometry.attributes.position;
+      for (let i = 0; i < p.count; i += 3) {
+        p.setY(i, p.getY(i) + Math.sin(t * 0.4 + i) * 0.0006 + 0.0004);
+        if (p.getY(i) > 4.6) p.setY(i, 0.1);
+      }
+      p.needsUpdate = true;
+    }
+
+    for (const l of roomLights) {
+      if (l.userData && l.userData.off) l.intensity = 0;
+    }
+  }
+
+  function toggleRoomLights(off) {
+    for (const l of roomLights) l.intensity = off ? 0 : 12;
+  }
+
+  function setLightsOff(off) {
+    // apaga metade das luminárias (evento de energia — usado nas fases 3 e 4)
+    for (const l of lamps) {
+      if (l.light && !l.flicker) l.light.intensity = off ? 3 : l.base;
+    }
+    for (const m of lampMeshes) {
+      if (!m.userData.flicker) m.material.emissiveIntensity = off ? 0.25 : 1.6;
+    }
+  }
+
+  return {
+    colliders, interactables, doors, autoDoors, lamps, lights, roomLights,
+    update, setLightsOff, toggleRoomLights, doorByRoom,
+    spawn: new THREE.Vector3(0, 0, 20.5)
+  };
+}
