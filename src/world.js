@@ -88,8 +88,8 @@ function labelTexture(text) {
 // ---------------------------------------------------------------- produtos
 class Products {
   constructor() { this.items = []; }
-  add(x, y, z, w, h, d, color, rotY, type = 'carton', brand = 'Nestlé', productName = 'Produto') {
-    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0, type, brand, productName });
+  add(x, y, z, w, h, d, color, rotY, type = 'carton', brand = 'Nestlé', productName = 'Produto', faceSide = 1) {
+    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0, type, brand, productName, faceSide });
   }
   build(scene) {
     // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
@@ -211,7 +211,7 @@ class Products {
       });
       const labels = new THREE.InstancedMesh(panelGeo, labelMat, items.length);
       items.forEach((it, i) => {
-        const side = it.x < 0 ? 1 : -1;
+        const side = it.faceSide || 1;
         const faceRotation = side * Math.PI / 2 + it.rotY;
         pos.set(it.x + side * (it.w * 0.505 + 0.006), it.y, it.z);
         quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), faceRotation);
@@ -522,7 +522,7 @@ export function buildWorld(scene, o) {
             z + d / 2,
             w, h, d, color,
             side * (Math.random() - 0.5) * 0.08,
-            type, brand, productNames[type] || 'PRODUTO'
+            type, brand, productNames[type] || 'PRODUTO', side
           );
           z += Math.max(0.42, d + 0.16);
           index++;
