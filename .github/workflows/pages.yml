@@ -27,13 +27,11 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      # Cada push inicia um run novo; não reutilize um run com artefatos antigos.
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
-          name: github-pages-${{ github.run_attempt }}
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
