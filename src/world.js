@@ -809,31 +809,30 @@ export function buildWorld(scene, o) {
 
   // Monitoramento
   desk(-9.2, -12.2);
-  // Notebook de monitoramento: base, teclado, dobradiça e tela inclinada.
+  // Notebook compacto de 14 polegadas: dimensões reais em relação à mesa.
   const laptop = new THREE.Group();
   laptop.position.set(-9.2, 0, -12.22);
-  // Notebook de tamanho realista (aprox. 14 polegadas), proporcional à mesa.
-  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.045, 0.64),
+  const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 0.25),
     new THREE.MeshStandardMaterial({ color: 0x30383e, roughness: 0.32, metalness: 0.72 }));
-  laptopBase.position.set(0, 0.91, 0); laptop.add(laptopBase);
-  const keyboard = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.009, 0.37),
+  laptopBase.position.set(0, 0.812, 0); laptop.add(laptopBase);
+  const keyboard = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.003, 0.145),
     new THREE.MeshStandardMaterial({ color: 0x11171c, roughness: 0.7 }));
-  keyboard.position.set(0, 0.938, -0.035); laptop.add(keyboard);
-  const trackpad = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.006, 0.13),
+  keyboard.position.set(0, 0.823, -0.018); laptop.add(keyboard);
+  const trackpad = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.002, 0.052),
     new THREE.MeshStandardMaterial({ color: 0x737d83, roughness: 0.4, metalness: 0.35 }));
-  trackpad.position.set(0, 0.946, 0.19); laptop.add(trackpad);
-  const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.032, 0.035),
+  trackpad.position.set(0, 0.825, 0.078); laptop.add(trackpad);
+  const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.009, 0.012),
     new THREE.MeshStandardMaterial({ color: 0x77828a, metalness: 0.8, roughness: 0.25 }));
-  hinge.position.set(0, 0.965, -0.30); laptop.add(hinge);
-  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.59, 0.045),
+  hinge.position.set(0, 0.827, -0.119); laptop.add(hinge);
+  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.23, 0.018),
     new THREE.MeshStandardMaterial({ color: 0x171d22, roughness: 0.3, metalness: 0.65 }));
-  screenFrame.position.set(0, 1.265, -0.31); laptop.add(screenFrame);
-  const screenGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.51),
+  screenFrame.position.set(0, 0.952, -0.123); laptop.add(screenFrame);
+  const screenGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.20),
     new THREE.MeshBasicMaterial({ color: 0x102a32, toneMapped: false }));
-  screenGlass.position.set(0, 1.265, -0.283); laptop.add(screenGlass);
-  const webcam = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8),
+  screenGlass.position.set(0, 0.952, -0.112); laptop.add(screenGlass);
+  const webcam = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8),
     new THREE.MeshBasicMaterial({ color: 0x8dd8e8 }));
-  webcam.position.set(0, 1.55, -0.28); laptop.add(webcam);
+  webcam.position.set(0, 1.067, -0.112); laptop.add(webcam);
   scene.add(laptop);
   screenGlass.userData.interact = { id: 'cctv:laptop', label: 'Abrir central de monitoramento' };
   interactables.push(screenGlass);
