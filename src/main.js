@@ -319,6 +319,7 @@ window.addEventListener('keydown', (e) => {
     closeNote();
   }
   if (e.code === 'KeyG' && mode==='play' && !noteOpen) { dropItem(); }
+  if (e.code === 'KeyQ' && mode==='play' && world.hasCarriedCart()) { world.dropCarriedCart(); hud.toast('Carrinho solto.',1.4); }
   if (e.code === 'Escape') {
     if (cctvView) { closeCCTV(); skipUnlockPause = true; }
     else if (noteOpen) closeNote();
@@ -361,7 +362,12 @@ function handleAction(id, it, product) {
     audio.ui('ok');hud.toast(product.brand+' · '+product.productName+' guardado ('+inventory.length+'/7).',2.2);return;
   }
   if (id === 'cctv:laptop') { openCCTV(); return; }
-  if (id.startsWith('cart:')) { const moved=world.pushCart(Number(id.slice(5)), player.yaw); hud.toast(moved ? 'Você empurrou o carrinho.' : 'O carrinho não tem espaço para avançar.', 1.8); return; }
+  if (id.startsWith('cart:')) {
+    if(world.hasCarriedCart()){hud.toast('Solte o carrinho atual antes de pegar outro.',1.8);return;}
+    const held=world.startCarryCart(Number(id.slice(5)));
+    hud.toast(held?'Você segurou o puxador. Caminhe para conduzir o carrinho.':'Não foi possível segurar esse carrinho.',2.2);
+    return;
+  }
   if (id === 'hide') { enterHide(it); return; }
   if (id.startsWith('door:')) {
     const label = id.slice(5);
@@ -565,6 +571,34 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// GameSir X5 Lite / controles USB-C Android: mapeamento padrão Android Gamepad.
+const gamepadPrev={};
+let gamepadLookReady=false;
+function updateGamepad(dt){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];
+  const pad=Array.from(pads).find(p=>p&&p.connected);
+  player.gamepadMove={x:0,y:0};
+  player.gamepadSprint=false;
+  if(!pad)return;
+  const dead=(v)=>Math.abs(v)<.16?0:(Math.sign(v)*(Math.abs(v)-.16)/.84);
+  const ax=pad.axes||[];
+  player.gamepadMove.x=dead(ax[0]||0);
+  player.gamepadMove.y=-dead(ax[1]||0);
+  const rx=dead(ax[2]||0), ry=dead(ax[3]||0);
+  if(rx||ry) player.onMouse(rx*dt*950,ry*dt*950);
+  const pressed=(i)=>!!(pad.buttons[i]&&pad.buttons[i].pressed);
+  const edge=(i)=>{const now=pressed(i),was=!!gamepadPrev[i];gamepadPrev[i]=now;return now&&!was;};
+  player.gamepadSprint=pressed(4)||pressed(5);
+  if(edge(0)) doInteract();             // A / Cross: interagir
+  if(edge(1)){player.setCrouch(!player.toggleCrouch);touch.crouchState(player.toggleCrouch);}
+  if(edge(2)){player.toggleFlash();hud.setFlash(player.flashOn);}
+  if(edge(3)) dropItem();
+  if(edge(9)){if(mode==='play')pause();}
+  if(edge(8)&&world.hasCarriedCart()){world.dropCarriedCart();hud.toast('Carrinho solto.',1.4);}
+}
+window.addEventListener('gamepadconnected',e=>hud.toast('Controle conectado: '+(e.gamepad.id||'GameSir X5 Lite'),2.4));
+window.addEventListener('gamepaddisconnected',()=>{player.gamepadMove={x:0,y:0};player.gamepadSprint=false;});
+
 // ------------------------------------------------------------ loop
 const uiLight = new THREE.PointLight(0x223344, 6, 12, 2);
 uiLight.position.set(0, 3.4, 14);
@@ -578,7 +612,9 @@ function tick() {
 
   if (mode === 'play') {
     if (!cctvView) {
+      updateGamepad(dt);
       player.update(dt);
+      world.updateCarriedCart(player.pos,player.yaw);
       interaction.update();
     } else {
       hud.prompt(null);
