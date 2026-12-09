@@ -25,6 +25,7 @@ export class Player {
     this.stamina = 100;
     this.sprinting = false;
     this.crouching = false;
+    this.crouchHeld = false;
     this.moving = false;
 
     this.keys = Object.create(null);
@@ -48,11 +49,11 @@ export class Player {
       this.keys[e.code] = true;
       if (e.code === 'KeyF') this.toggleFlash();
       if (e.code === 'KeyC') this.toggleCrouch = !this.toggleCrouch;
-      if (e.code === 'ControlLeft') this.crouching = true;
+      if (e.code === 'ControlLeft') this.crouchHeld = true;
     };
     this._onKeyUp = (e) => {
       this.keys[e.code] = false;
-      if (e.code === 'ControlLeft') this.crouching = this.toggleCrouch;
+      if (e.code === 'ControlLeft') this.crouchHeld = false;
     };
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
@@ -85,6 +86,7 @@ export class Player {
     this.yaw = yaw;
     this.pitch = 0;
     this.crouching = false;
+    this.crouchHeld = false;
     this.toggleCrouch = false;
     this.vel.set(0, 0, 0);
   }
@@ -117,7 +119,9 @@ export class Player {
     const side = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + ts;
     this.moving = Math.hypot(fwd, side) > 0.12;
 
-    const wantCrouch = this.crouching || this.toggleCrouch;
+    // Separate the held keyboard input from the touch toggle. Do not use
+    // the derived crouching state as an input, or it remains stuck true.
+    const wantCrouch = this.crouchHeld || this.toggleCrouch;
     this.crouching = wantCrouch;
 
     const wantSprint = (k.ShiftLeft || k.ShiftRight || this.touchSprint) && !wantCrouch && fwd > 0.1;
@@ -205,6 +209,9 @@ export class Player {
     this.pitch = -0.04;
     this.stamina = 100;
     this.crouching = false;
+    this.crouchHeld = false;
     this.toggleCrouch = false;
+    this.eye = EYE_STAND;
+    this.camera.position.set(this.pos.x, this.pos.y + this.eye, this.pos.z);
   }
 }
