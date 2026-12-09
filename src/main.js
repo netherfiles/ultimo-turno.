@@ -87,7 +87,7 @@ cctvStyle.textContent=`
 #cctvNight.active{background:#164d37;border-color:#5ad49a;color:#a8ffd0}
 #cctvPanel.viewing .cctv-shell{width:auto;max-width:calc(100vw - 18px);padding:6px 8px;overflow:visible}
 #cctvPanel.viewing .cctv-shell h2,
-#cctvPanel.viewing .cctv-shell header>div,
+#cctvPanel.viewing .cctv-shell header>div:first-child,
 #cctvPanel.viewing .cctv-status span:first-child,
 #cctvPanel.viewing #cctvClock{display:none}
 #cctvPanel.viewing .cctv-shell header small{font-size:7px}
@@ -114,6 +114,7 @@ function selectCCTV(i){
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
   cctvPanel.classList.add('viewing');
   cctvChoices.hidden=true;
+  cctvReopenButton.textContent='☷ TROCAR CÂMERA';
 }
 function setCCTVNight(on){
   cctvNightVision=!!on;
@@ -124,6 +125,7 @@ function setCCTVNight(on){
 function openCCTV(){
   cctvView=true; cctvPanel.classList.add('on'); cctvPanel.classList.remove('viewing');
   cctvChoices.hidden=false;
+  cctvReopenButton.textContent='☷ OCULTAR CÂMERAS';
   cctvPanel.querySelector('#cctvClock').textContent='● TRANSMISSÃO AO VIVO';
   cctvName.textContent=world.cctvFeeds[cctvSelected].label;
   [...cctvChoices.children].forEach((b,n)=>b.classList.toggle('active',n===cctvSelected));
@@ -138,7 +140,7 @@ function closeCCTV(){
   interaction.enabled=true;
 }
 cctvPanel.querySelector('#cctvClose').addEventListener('click',closeCCTV);
-cctvReopenButton.addEventListener('click',()=>{cctvPanel.classList.remove('viewing');cctvChoices.hidden=false;});
+cctvReopenButton.addEventListener('click',()=>{const opening=cctvChoices.hidden;cctvChoices.hidden=!opening;cctvPanel.classList.toggle('viewing',!opening);cctvReopenButton.textContent=opening?'☷ OCULTAR CÂMERAS':'☷ TROCAR CÂMERA';});
 cctvNightButton.addEventListener('click',()=>setCCTVNight(!cctvNightVision));
 function updateCCTVFeeds(){
   if(!cctvView || mode!=='play') return;
@@ -354,6 +356,7 @@ function handleAction(id, it, product) {
     audio.ui('ok');hud.toast(product.brand+' · '+product.productName+' guardado ('+inventory.length+'/7).',2.2);return;
   }
   if (id === 'cctv:laptop') { openCCTV(); return; }
+  if (id.startsWith('cart:')) { const moved=world.pushCart(Number(id.slice(5)), player.yaw); hud.toast(moved ? 'Você empurrou o carrinho.' : 'O carrinho não tem espaço para avançar.', 1.8); return; }
   if (id === 'hide') { enterHide(it); return; }
   if (id.startsWith('door:')) {
     const label = id.slice(5);
