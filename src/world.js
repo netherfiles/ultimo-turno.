@@ -88,47 +88,77 @@ function labelTexture(text) {
 // ---------------------------------------------------------------- produtos
 class Products {
   constructor() { this.items = []; }
-  add(x, y, z, w, h, d, color, rotY) {
-    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0 });
+  add(x, y, z, w, h, d, color, rotY, type = 'carton') {
+    this.items.push({ x, y, z, w, h, d, color, rotY: rotY || 0, type });
   }
   build(scene) {
-    const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.48, metalness: 0.015 });
-    const mesh = new THREE.InstancedMesh(geo, mat, this.items.length);
-    const labelMat = new THREE.MeshStandardMaterial({
-      color: 0xf3ead4, roughness: 0.72, metalness: 0,
-      emissive: 0x17130b, emissiveIntensity: 0.12
-    });
-    const labels = new THREE.InstancedMesh(geo, labelMat, this.items.length);
-    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    labels.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(),
-      p = new THREE.Vector3(), s = new THREE.Vector3(), col = new THREE.Color();
-    this.items.forEach((it, i) => {
-      p.set(it.x, it.y, it.z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.rotY);
-      s.set(it.w, it.h, it.d);
-      m.compose(p, q, s);
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, col.setHex(it.color));
-      // Small paper label on the aisle-facing side of each package.
-      const labelW = Math.min(it.w * 0.72, 0.13);
-      const labelH = Math.min(it.h * 0.48, 0.12);
-      p.set(it.x + it.w * 0.505, it.y, it.z);
-      s.set(0.009, labelH, Math.min(it.d * 0.72, 0.16));
-      m.compose(p, q, s);
-      labels.setMatrixAt(i, m);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    labels.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.frustumCulled = false;
-    labels.frustumCulled = false;
-    scene.add(mesh, labels);
-    return mesh;
+    // One instanced batch per package silhouette keeps the richer shelves cheap on mobile.
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const can = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+    const jar = new THREE.CylinderGeometry(0.46, 0.5, 1, 12);
+    const bottle = new THREE.LatheGeometry([
+      new THREE.Vector2(0, -0.5), new THREE.Vector2(0.28, -0.5),
+      new THREE.Vector2(0.34, -0.38), new THREE.Vector2(0.34, 0.12),
+      new THREE.Vector2(0.24, 0.27), new THREE.Vector2(0.13, 0.34),
+      new THREE.Vector2(0.12, 0.48), new THREE.Vector2(0.1, 0.5),
+      new THREE.Vector2(0, 0.5)
+    ], 12);
+    const detergent = new THREE.LatheGeometry([
+      new THREE.Vector2(0, -0.5), new THREE.Vector2(0.38, -0.5),
+      new THREE.Vector2(0.42, -0.32), new THREE.Vector2(0.4, 0.22),
+      new THREE.Vector2(0.28, 0.38), new THREE.Vector2(0.18, 0.4),
+      new THREE.Vector2(0.17, 0.5), new THREE.Vector2(0, 0.5)
+    ], 12);
+    const bread = new THREE.CapsuleGeometry(0.28, 0.42, 3, 8);
+    const tube = new THREE.CapsuleGeometry(0.22, 0.46, 3, 8);
+    const roll = new THREE.CylinderGeometry(0.42, 0.42, 1, 12);
+    const geometries = { carton: box, pouch: box, soap: box, can, jar, bottle, detergent, spray: bottle, bread, tube, roll };
+    const groups = new Map();
+    for (const item of this.items) {
+      const type = geometries[item.type] ? item.type : 'carton';
+      if (!groups.has(type)) groups.set(type, []);
+      groups.get(type).push(item);
+    }
+    const material = new THREE.MeshStandardMaterial({ roughness: 0.52, metalness: 0.02 });
+    const matrix = new THREE.Matrix4(), quat = new THREE.Quaternion();
+    const pos = new THREE.Vector3(), scale = new THREE.Vector3(), color = new THREE.Color();
+    for (const [type, items] of groups) {
+      const mesh = new THREE.InstancedMesh(geometries[type], material.clone(), items.length);
+      mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+      items.forEach((it, i) => {
+        pos.set(it.x, it.y, it.z);
+        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.rotY);
+        // Cylinders, bottles and bread use their native unit-height silhouettes.
+        scale.set(it.w, it.h, it.d);
+        matrix.compose(pos, quat, scale);
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, color.setHex(it.color));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+    }
+    // Caps and simple front-facing brand panels are batched separately.
+    const cartons = this.items.filter(it => ['carton', 'pouch', 'soap', 'tube'].includes(it.type));
+    if (cartons.length) {
+      const labelGeo = new THREE.BoxGeometry(0.012, 1, 0.72);
+      const labelMat = new THREE.MeshStandardMaterial({ color: 0xf4e8c9, roughness: 0.8 });
+      const labels = new THREE.InstancedMesh(labelGeo, labelMat, cartons.length);
+      cartons.forEach((it, i) => {
+        const side = it.x < 0 ? 1 : -1;
+        pos.set(it.x + side * (it.w * 0.507), it.y, it.z);
+        quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side * Math.PI / 2);
+        scale.set(1, Math.min(0.72, 0.2 / it.h), Math.min(1, 0.18 / it.d));
+        matrix.compose(pos, quat, scale);
+        labels.setMatrixAt(i, matrix);
+      });
+      labels.instanceMatrix.needsUpdate = true;
+      labels.frustumCulled = false;
+      scene.add(labels);
+    }
   }
 }
-
 const PRODUCT_COLORS = [
   0xd8443a, 0xe4b23c, 0x3f7d46, 0x2f5f9e, 0xe0ded4, 0x8d4a2e,
   0xc9772c, 0x6a3d8f, 0x2c8a8a, 0xd6d0bd, 0xa62f45, 0x4d6b2f
@@ -350,22 +380,48 @@ export function buildWorld(scene, o) {
         strip.position.set(x + side * 0.56, y - 0.05, cz);
         scene.add(strip);
       }
-      // produtos
+      // Produtos organizados por setor: cada corredor tem embalagens com silhuetas próprias.
+      const assortments = {
+        MERCEARIA: [['carton','can','jar','pouch'], ['can','carton','pouch'], ['carton','jar','can'], ['pouch','carton','can']],
+        BEBIDAS: [['bottle','can','bottle'], ['can','bottle','carton'], ['bottle','bottle','can'], ['carton','bottle','can']],
+        LIMPEZA: [['detergent','spray','detergent'], ['bottle','detergent','spray'], ['detergent','box','spray'], ['spray','detergent','bottle']],
+        LATICÍNIOS: [['jar','carton','can'], ['carton','jar','carton'], ['jar','carton','jar'], ['carton','jar','can']],
+        CONGELADOS: [['pouch','carton','box'], ['box','pouch','carton'], ['carton','box','pouch'], ['pouch','carton','box']],
+        HIGIENE: [['bottle','tube','soap'], ['roll','soap','tube'], ['bottle','soap','tube'], ['tube','bottle','roll']]
+      };
+      const palette = {
+        MERCEARIA: [0xd9a441,0xc84c36,0x477b4b,0x315e91,0xe8dfc9],
+        BEBIDAS: [0x2875a8,0x9b2934,0x4a8b55,0xb6a04a,0x252d35],
+        LIMPEZA: [0x3d9cba,0x4a9b65,0xe4d34e,0x315d9a,0xf0eee5],
+        LATICÍNIOS: [0xf0e8d4,0xd7b94c,0x8bb6c6,0xe5a75b,0xc96b55],
+        CONGELADOS: [0x8bbbd1,0xe7edf0,0x4d779a,0x6d9c83,0xe4b85d],
+        HIGIENE: [0x69a9bd,0x8b6aa6,0xe8d9c2,0x5c9a83,0xd76e83]
+      };
+      const assortment = assortments[category] || assortments.MERCEARIA;
+      const colors = palette[category] || palette.MERCEARIA;
       for (const side of [-1, 1]) {
-        let z = z0 + 0.35;
-        while (z < z1 - 0.2) {
-          const w = 0.16 + Math.random() * 0.16;
-          const h = 0.16 + Math.random() * 0.2;
-          const d = 0.18 + Math.random() * 0.14;
+        let z = z0 + 0.34;
+        let index = 0;
+        while (z < z1 - 0.22) {
+          const type = assortment[Math.min(3, Math.floor((y - 0.4) / 0.46))][index % assortment[Math.min(3, Math.floor((y - 0.4) / 0.46))].length];
+          const dimensions = {
+            carton:[0.25,0.34,0.25], pouch:[0.27,0.32,0.18], soap:[0.22,0.14,0.16],
+            can:[0.19,0.28,0.19], jar:[0.22,0.25,0.22], bottle:[0.19,0.38,0.19],
+            detergent:[0.28,0.38,0.22], spray:[0.18,0.39,0.18], bread:[0.28,0.2,0.22],
+            tube:[0.15,0.34,0.15], roll:[0.24,0.28,0.24], box:[0.28,0.26,0.24]
+          };
+          const [w,h,d] = dimensions[type] || dimensions.carton;
+          const color = colors[(index + Math.floor(y * 5) + (side === 1 ? 2 : 0)) % colors.length];
           products.add(
-            x + side * (0.3 + Math.random() * 0.12),
+            x + side * 0.34,
             y + 0.025 + h / 2,
             z + d / 2,
-            w, h, d,
-            PRODUCT_COLORS[(Math.random() * PRODUCT_COLORS.length) | 0],
-            (Math.random() - 0.5) * 0.2
+            w, h, d, color,
+            side * (Math.random() - 0.5) * 0.08,
+            type
           );
-          z += d + 0.06 + Math.random() * 0.1;
+          z += Math.max(0.42, d + 0.16);
+          index++;
         }
       }
     }
@@ -385,7 +441,7 @@ export function buildWorld(scene, o) {
     scene.add(pl2);
   }
 
-  const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'PADARIA', 'CONGELADOS', 'HIGIENE'];
+  const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'CONGELADOS', 'HIGIENE'];
   [-14, -9, -4, 1, 6, 11].forEach((x, i) => gondola(x, -7.5, 4.5, categories[i]));
 
   // ------------------------------------------------- área de caixas
@@ -713,7 +769,7 @@ export function buildWorld(scene, o) {
 
   // placas suspensas sobre os corredores
   const hangMat = new THREE.MeshStandardMaterial({ color: 0xb9b3a4, roughness: 0.7 });
-  ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'PADARIA', 'CONGELADOS', 'HIGIENE'].forEach((name, i) => {
+  ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'CONGELADOS', 'HIGIENE'].forEach((name, i) => {
     const x = -14 + i * 5;
     const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.58),
       new THREE.MeshBasicMaterial({ map: tex(labelTexture(name), 1, 1, aniso), toneMapped: false, side: THREE.DoubleSide }));
