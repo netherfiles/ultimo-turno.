@@ -401,6 +401,7 @@ export function buildWorld(scene, o) {
         BEBIDAS: [0x2875a8,0x9b2934,0x4a8b55,0xb6a04a,0x252d35],
         LIMPEZA: [0x3d9cba,0x4a9b65,0xe4d34e,0x315d9a,0xf0eee5],
         LATICÍNIOS: [0xf4eee0,0xf0c84b,0xe8d8a8,0x8bb6c6,0xd9b9a0],
+        MASSAS: [0xe8c66a,0xd9a441,0xf2e6c8,0x4c8b54,0xc84c36],
         CONGELADOS: [0x8bbbd1,0xe7edf0,0x4d779a,0x6d9c83,0xe4b85d],
         HIGIENE: [0x69a9bd,0x8b6aa6,0xe8d9c2,0x5c9a83,0xd76e83]
       };
@@ -451,7 +452,7 @@ export function buildWorld(scene, o) {
   }
 
   const categories = ['MERCEARIA', 'BEBIDAS', 'LIMPEZA', 'LATICÍNIOS', 'MASSAS', 'CONGELADOS', 'HIGIENE'];
-  [-14, -9, -4, 1, 6, 11].forEach((x, i) => gondola(x, -7.5, 4.5, categories[i]));
+  [-15, -10, -5, 0, 5, 10, 15].forEach((x, i) => gondola(x, -7.5, 4.5, categories[i]));
 
   // ------------------------------------------------- área de caixas
   const checkoutZ = 10.6;
