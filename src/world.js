@@ -322,6 +322,7 @@ export function buildWorld(scene, o) {
   const lamps = [];
   const lights = [];
   const roomDoors = [];
+  const carts = [];
 
   const aniso = quality.aniso;
 
@@ -920,44 +921,92 @@ export function buildWorld(scene, o) {
   const rubberMat = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.9 });
   const cardMat = new THREE.MeshStandardMaterial({ color: 0xa8845c, roughness: 0.92 });
 
-  // carrinhos de compra
-  function cart(x, z, rot, empty) {
+  // Carrinhos de supermercado com cesto vazado, malha metálica e rodas giratórias.
+  function cart(x, z, rot, empty, interactable = false) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = rot || 0;
-    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 1.0),
-      new THREE.MeshStandardMaterial({ color: 0x8f989d, roughness: 0.3, metalness: 0.8, transparent: true, opacity: 0.9 }));
-    basket.position.y = 0.84; basket.castShadow = true; g.add(basket);
-    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.96), propMat);
-    tray.position.y = 0.52; g.add(tray);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.05), propMat);
-    bar.position.set(0, 1.14, -0.56); g.add(bar);
-    for (const sx of [-0.29, 0.29]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.04), propMat);
-      leg.position.set(sx, 1.0, -0.56); g.add(leg);
+    const steel = new THREE.MeshStandardMaterial({ color: 0xaeb8bd, roughness: 0.28, metalness: 0.88 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x59636a, roughness: 0.38, metalness: 0.82 });
+    const redGrip = new THREE.MeshStandardMaterial({ color: 0x9f2928, roughness: 0.52, metalness: 0.04 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x111416, roughness: 0.94 });
+    const addBar = (parent, a, b, radius, material) => {
+      const av = new THREE.Vector3(...a), bv = new THREE.Vector3(...b);
+      const delta = new THREE.Vector3().subVectors(bv,av);
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,delta.length(),8),material);
+      mesh.position.copy(av).add(bv).multiplyScalar(.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+      mesh.castShadow = true; parent.add(mesh); return mesh;
+    };
+    // Cesto: quatro bordas superiores, base e barras verticais/horizontais abertas.
+    const basket = new THREE.Group(); basket.position.y=.82; g.add(basket);
+    const w=.31, front=.48, back=-.48, low=-.23, high=.23;
+    const corners=[
+      [[-w,low,back],[w,low,back]], [[-w,low,front],[w,low,front]],
+      [[-w,low,back],[-w,low,front]], [[w,low,back],[w,low,front]],
+      [[-w,high,back],[w,high,back]], [[-w,high,front],[w,high,front]],
+      [[-w,high,back],[-w,high,front]], [[w,high,back],[w,high,front]]
+    ];
+    corners.forEach(([a,b])=>addBar(basket,a,b,.014,steel));
+    for(let i=1;i<=5;i++){
+      const z=back+(front-back)*i/6;
+      addBar(basket,[-w,low,z],[w,low,z],.008,darkSteel);
+      addBar(basket,[-w,high,z],[w,high,z],.008,steel);
     }
-    for (const sx of [-0.24, 0.24]) {
-      for (const sz of [-0.4, 0.4]) {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 8), rubberMat);
-        w.rotation.z = Math.PI / 2; w.position.set(sx, 0.08, sz); g.add(w);
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.45, 0.03), propMat);
-        post.position.set(sx, 0.3, sz); g.add(post);
+    for(const sx of [-w,w]){
+      for(let i=1;i<=7;i++){
+        const z=back+(front-back)*i/8;
+        addBar(basket,[sx,low,z],[sx,high,z],.009,steel);
+      }
+      for(let j=1;j<=3;j++){
+        const y=low+(high-low)*j/4;
+        addBar(basket,[sx,y,back],[sx,y,front],.009,steel);
       }
     }
-    if (!empty) {
-      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.3),
-        new THREE.MeshStandardMaterial({ color: 0xd8d2c0, roughness: 0.85 }));
-      bag.position.set(0.05, 0.82, 0.18); g.add(bag);
+    // Fundo gradeado e apoio inferior.
+    for(let i=-2;i<=2;i++) addBar(basket,[i*.105,low,back],[i*.105,low,front],.008,darkSteel);
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(.48,.035,.76),darkSteel);
+    tray.position.set(0,.48,-.02); g.add(tray);
+    // Alça tubular e empunhadura vermelha.
+    addBar(g,[-.29,1.08,-.57],[.29,1.08,-.57],.025,steel);
+    const grip=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.52,16),redGrip);
+    grip.rotation.z=Math.PI/2; grip.position.set(0,1.08,-.57); g.add(grip);
+    for(const sx of [-.25,.25]){
+      addBar(g,[sx,.52,-.52],[sx,.99,-.52],.018,steel);
+      addBar(g,[sx,.52,.45],[sx,.23,.52],.018,steel);
+    }
+    // Quatro rodas de borracha com garfos e eixos metálicos.
+    for(const sx of [-.25,.25]) for(const sz of [-.42,.42]){
+      const fork=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.13,10),darkSteel);
+      fork.position.set(sx,.17,sz); g.add(fork);
+      const wheel=new THREE.Mesh(new THREE.TorusGeometry(.064,.018,8,18),rubber);
+      wheel.rotation.y=Math.PI/2; wheel.position.set(sx,.09,sz); g.add(wheel);
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.045,12),steel);
+      hub.rotation.z=Math.PI/2; hub.position.set(sx,.09,sz); g.add(hub);
+    }
+    if(!empty){
+      const bagMat=new THREE.MeshStandardMaterial({color:0xd8d2c0,roughness:.88});
+      const bag=new THREE.Mesh(new THREE.BoxGeometry(.26,.27,.25),bagMat);
+      bag.position.set(.04,.83,.12); g.add(bag);
     }
     scene.add(g);
-    colliders.push({ x0: x - 0.42, x1: x + 0.42, z0: z - 0.6, z1: z + 0.6, h: 1.15, active: true });
+    const collider={x0:x-.42,x1:x+.42,z0:z-.62,z1:z+.62,h:1.15,active:true};
+    colliders.push(collider);
+    const record={group:g,collider,interactable};
+    carts.push(record);
+    if(interactable){
+      const hit=new THREE.Mesh(new THREE.BoxGeometry(.68,.52,1.02),new THREE.MeshBasicMaterial({visible:false}));
+      hit.position.set(0,.83,0); g.add(hit);
+      hit.userData.interact={id:'cart:'+ (carts.length-1),label:'Empurrar carrinho'};
+      interactables.push(hit);
+    }
   }
   cart(-5.4, 12.9, 0.12, true);
   cart(-6.2, 13.4, 0.22, true);
   cart(-5.9, 11.9, -0.1, false);
   cart(6.2, 13.1, -0.18, true);
   cart(7.0, 12.6, -0.28, true);
-  cart(-2.1, -1.6, 1.35, false); // carrinho abandonado no corredor
+  cart(-2.1, -1.6, 1.35, false, true); // carrinho interativo no corredor
 
   // Oito câmeras de CFTV distribuídas por pontos distintos do mercado.
   const cctvSpecs = [
@@ -1244,6 +1293,18 @@ export function buildWorld(scene, o) {
   return {
     colliders, interactables, doors, autoDoors, lamps, lights, roomLights,
     cctvFeeds, update, setLightsOff, toggleRoomLights, doorByRoom,
+    pushCart(index, yaw) {
+      const item=carts[index];
+      if(!item || !item.interactable) return false;
+      const dx=-Math.sin(yaw)*0.9, dz=-Math.cos(yaw)*0.9;
+      const nx=item.group.position.x+dx, nz=item.group.position.z+dz;
+      const blocked=colliders.some(c=>c!==item.collider && c.active!==false && nx+.42>c.x0 && nx-.42<c.x1 && nz+.62>c.z0 && nz-.62<c.z1);
+      if(blocked) return false;
+      item.group.position.set(nx,0,nz);
+      item.collider.x0=nx-.42; item.collider.x1=nx+.42;
+      item.collider.z0=nz-.62; item.collider.z1=nz+.62;
+      return true;
+    },
     setProductVisible(item, visible, position) {
       if(!item||!item.mesh)return;
       const p=position||item;
